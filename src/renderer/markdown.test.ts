@@ -221,5 +221,99 @@ describe('Markdown Renderer (GFM & Alerts & Tasklists)', () => {
       expect(html).toContain('class="katex-math"');
       expect(html).toContain('cost = \\$50');
     });
+
+    it('應支援 Issue #21 圍欄式 math 區塊公式（含大小寫與 ~~~math）且不誤攔截 latex', () => {
+      const issue21Formula =
+        '\\text{Sleep Need} = \\text{Base Target} + \\min(90\\text{m},\\ 0.4 \\times \\text{Prior Sleep Debt}) + \\text{Strain Bonus}_{\\le 45\\text{m}}';
+      const md = [
+        '```math',
+        issue21Formula,
+        '```',
+        '',
+        '```MATH',
+        'E = mc^2',
+        '```',
+        '',
+        '~~~Math',
+        'a^2 + b^2 = c^2',
+        '~~~',
+        '',
+        '> [!NOTE]',
+        '> ```math',
+        '> x + y = z',
+        '> ```',
+        '',
+        '```latex',
+        '\\frac{1}{2}',
+        '```',
+      ].join('\n');
+
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      const blockNodes = doc.querySelectorAll('.katex-display-wrapper .katex-math-block');
+      expect(blockNodes.length).toBe(4);
+      expect(decodeURIComponent(blockNodes[0].getAttribute('data-math') || '')).toBe(issue21Formula);
+      expect(decodeURIComponent(blockNodes[1].getAttribute('data-math') || '')).toBe('E = mc^2');
+      expect(decodeURIComponent(blockNodes[2].getAttribute('data-math') || '')).toBe('a^2 + b^2 = c^2');
+      expect(decodeURIComponent(blockNodes[3].getAttribute('data-math') || '')).toBe('x + y = z');
+
+      // latex 圍欄應保留為一般程式碼區塊，不被誤轉為數學公式
+      const latexCode = doc.querySelector('pre.hljs code');
+      expect(latexCode).not.toBeNull();
+      expect(latexCode?.textContent).toContain('\\frac{1}{2}');
+    });
+
+    it('應支援 Issue #22 GitHub 反引號定界行內公式 ($`...`$ 與 $``...``$) 並去除頭尾反引號', () => {
+      const md = [
+        '- **最大攝氧量 $`\\text{VO}_2\\max`$ 推估**：當有 15 分鐘以上（滿 `1.5 km`）戶外跑步紀錄時，使用 **ACSM 跑步耗氧公式**（$`0.2 \\times \\text{配速}_{\\text{m/min}} + 3.5`$）搭配儲備心率比例 $`\\%\\text{HRR}`$ 校正；無跑步紀錄時則採用 **Uth 心率比公式**（$`15.3 \\times \\text{HR}_{\\max} / \\text{RHR}`$）。',
+        '- 空白修剪：$` x + y `$、跳脫錢字號：$`\\text{Price} = \\$10`$、緊接數字：$`x`$2、多反引號：$``a ` b``$。',
+      ].join('\n');
+
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const mathNodes = Array.from(doc.querySelectorAll('.katex-math'));
+
+      expect(mathNodes.length).toBe(8);
+      const decodedFormulas = mathNodes.map((n) => decodeURIComponent(n.getAttribute('data-math') || ''));
+      expect(decodedFormulas).toEqual([
+        '\\text{VO}_2\\max',
+        '0.2 \\times \\text{配速}_{\\text{m/min}} + 3.5',
+        '\\%\\text{HRR}',
+        '15.3 \\times \\text{HR}_{\\max} / \\text{RHR}',
+        'x + y',
+        '\\text{Price} = \\$10',
+        'x',
+        'a ` b',
+      ]);
+
+      // 確認 data-math 絕未殘留開頭或結尾的反引號
+      for (const node of mathNodes) {
+        const raw = node.getAttribute('data-math') || '';
+        expect(raw.startsWith('%60')).toBe(false);
+        expect(raw.endsWith('%60')).toBe(false);
+      }
+
+      // 一般行內程式碼應維持為 <code>
+      const inlineCodes = Array.from(doc.querySelectorAll('code'));
+      expect(inlineCodes.some((c) => c.textContent === '1.5 km')).toBe(true);
+    });
+
+    it('應防禦反引號定界公式誤判（貨幣接行內程式碼、跨段配對、空公式與跳脫 \\$）', () => {
+      const md = [
+        '價格 $`100` 元。',
+        '價格 $`100` 元，另一個 `200`$ 元。',
+        '空公式 $``$ 與 $` `$ 不應解析。',
+        '跳脫錢字號 \\$`x`$ 不應解析。',
+      ].join('\n');
+
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      expect(doc.querySelectorAll('.katex-math').length).toBe(0);
+      const inlineCodes = Array.from(doc.querySelectorAll('code')).map((c) => c.textContent);
+      expect(inlineCodes).toContain('100');
+      expect(inlineCodes).toContain('200');
+    });
   });
 });

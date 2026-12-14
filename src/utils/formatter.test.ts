@@ -862,6 +862,30 @@ def calculate(a, b):
     });
   });
 
+  describe('Issue #21 與 Issue #22 數學公式格式保護與冪等性', () => {
+    it('fixMarkdownFormatting 不應破壞 ```math 區塊與 $`...`$ 行內公式，且應具嚴格冪等性', () => {
+      const input = [
+        '```math',
+        '\\text{Sleep Need} = \\text{Base Target} + \\min(90\\text{m},\\ 0.4 \\times \\text{Prior Sleep Debt}) + \\text{Strain Bonus}_{\\le 45\\text{m}}',
+        '```',
+        '',
+        '- **最大攝氧量 $`\\text{VO}_2\\max`$ 推估**：使用（$`0.2 \\times \\text{配速}_{\\text{m/min}} + 3.5`$）搭配 $`\\%\\text{HRR}`$。',
+      ].join('\n');
+
+      const first = fixMarkdownFormatting(input);
+      expect(first.formatted).toContain('```math');
+      expect(first.formatted).toContain('\\times \\text{Prior Sleep Debt}');
+      expect(first.formatted).toContain('_{\\le 45\\text{m}}');
+      expect(first.formatted).toContain('$`\\text{VO}_2\\max`$');
+      expect(first.formatted).toContain('$`0.2 \\times \\text{配速}_{\\text{m/min}} + 3.5`$');
+      expect(first.formatted).toContain('$`\\%\\text{HRR}`$');
+
+      const second = fixMarkdownFormatting(first.formatted);
+      expect(second.changed).toBe(false);
+      expect(second.formatted).toBe(first.formatted);
+    });
+  });
+
   describe('SAMPLE_MARKDOWN 範例模板排版品質驗證', () => {
     it('範例模板本身應符合所有排版與格式標準，執行 fixMarkdownFormatting 應回傳 changed: false', () => {
       const result = fixMarkdownFormatting(SAMPLE_MARKDOWN);

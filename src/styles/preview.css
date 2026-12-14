@@ -268,7 +268,6 @@ html.light .markdown-body code:not(pre code) {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   display: flex;
-  justify-content: center;
   overflow-x: auto;
   box-shadow: var(--shadow-sm);
   transition: border-color var(--transition-fast);
@@ -278,9 +277,12 @@ html.light .markdown-body code:not(pre code) {
   border-color: var(--border-medium);
 }
 
+.katex-display-wrapper .katex-math-block {
+  margin: 0 auto;
+}
+
 .katex-display-wrapper .katex-display {
   margin: 0;
-  width: 100%;
   text-align: center;
 }
 

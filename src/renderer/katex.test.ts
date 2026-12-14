@@ -154,4 +154,51 @@ $$\\lambda = 0.5$$`;
     const blockWrapper = container.querySelectorAll('.katex-display-wrapper');
     expect(blockWrapper.length).toBe(1);
   });
+
+  it('端對端渲染 Issue #21 圍欄式 math 區塊公式不應產生錯誤或 MathML 重複', async () => {
+    const { renderMarkdownToHtml } = await import('./markdown');
+    const issue21Md = [
+      '```math',
+      '\\text{Sleep Need} = \\text{Base Target} + \\min(90\\text{m},\\ 0.4 \\times \\text{Prior Sleep Debt}) + \\text{Strain Bonus}_{\\le 45\\text{m}}',
+      '```',
+    ].join('\n');
+
+    container.innerHTML = renderMarkdownToHtml(issue21Md);
+    const success = await renderKatexMath(container);
+    expect(success).toBe(true);
+
+    expect(container.querySelectorAll('.katex-error').length).toBe(0);
+    expect(container.querySelectorAll('.katex-mathml').length).toBe(0);
+    const displayEl = container.querySelector('.katex-display');
+    expect(displayEl).not.toBeNull();
+    const normalizedText = (displayEl?.textContent || '').replace(/\u00a0/g, ' ');
+    expect(normalizedText).toContain('Sleep Need');
+    expect(normalizedText).toContain('Base Target');
+  });
+
+  it('端對端渲染 Issue #22 反引號定界行內公式應消除多餘左單引號（‘）', async () => {
+    const { renderMarkdownToHtml } = await import('./markdown');
+    const issue22Md = [
+      '- **最大攝氧量 $`\\text{VO}_2\\max`$ 推估**：當有 15 分鐘以上（滿 `1.5 km`）戶外跑步紀錄時，使用 **ACSM 跑步耗氧公式**（$`0.2 \\times \\text{配速}_{\\text{m/min}} + 3.5`$）搭配儲備心率比例 $`\\%\\text{HRR}`$ 校正；無跑步紀錄時則採用 **Uth 心率比公式**（$`15.3 \\times \\text{HR}_{\\max} / \\text{RHR}`$）。',
+      '- **體能年齡 (Fitness Age)**：將推估得到的 $`\\text{VO}_2\\max`$ 對照 **FRIEND Registry** 分性別與年齡常模，估算目前心肺機能對應的生理年齡。',
+    ].join('\n');
+
+    container.innerHTML = renderMarkdownToHtml(issue22Md);
+    const success = await renderKatexMath(container);
+    expect(success).toBe(true);
+
+    expect(container.querySelectorAll('.katex-error').length).toBe(0);
+    expect(container.querySelectorAll('.katex-mathml').length).toBe(0);
+
+    const mathNodes = container.querySelectorAll('.katex-math');
+    expect(mathNodes.length).toBe(5);
+    mathNodes.forEach((node) => {
+      const text = node.textContent || '';
+      expect(text).not.toContain('\u2018'); // 不得出現 KaTeX 將反引號轉出的左單引號 ‘
+      expect(text).not.toContain('`');
+    });
+
+    expect(mathNodes[0].textContent).toContain('VO');
+    expect(mathNodes[2].textContent).toContain('%HRR');
+  });
 });

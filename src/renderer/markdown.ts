@@ -46,6 +46,20 @@ function escapeHtml(str: string): string {
 }
 
 /**
+ * 產生供 KaTeX 非同步渲染管線接管之獨立展示數學區塊 HTML 預留節點。
+ *
+ * 由 `$$...$$` 區塊規則與圍欄式 `math` 區塊規則共用，確保兩種語法之 DOM 結構、
+ * 樣式套用與匯出行為完全一致。
+ *
+ * @param rawContent 已修剪首尾空白之原始 LaTeX 公式字串
+ * @returns 包含 `data-math` 屬性之展示公式 HTML 字串
+ */
+function renderMathBlockHtml(rawContent: string): string {
+  const escaped = encodeURIComponent(rawContent);
+  return `<div class="katex-display-wrapper"><div class="katex-math-block" data-math="${escaped}">${escapeHtml(rawContent)}</div></div>\n`;
+}
+
+/**
  * 自行開發之 GitHub Flavored Alerts (GFM Alerts) 零外部相依 Token Stream 解析外掛。
  *
  * 在 Core 階段掃描 Blockquote Token 串流，若開頭段落具備 `[!NOTE]` 等標籤，
@@ -214,8 +228,9 @@ function gfmTasklistsPlugin(md: MarkdownItType): void {
  *
  * 支援：
  * 1. 行內公式：`$formula$`（嚴格排除非數學之貨幣數字 `$20 and $30`、前後多餘空格 `$ x $`、跳脫字元 `\$`）。
- * 2. 獨立展示公式：單行 `$$formula$$` 與跨行多行區塊 `$$\nformula\n$$`。
- * 3. 輸出包含 `data-math` 屬性之預留位置節點，供 KaTeX 非同步管線接管渲染。
+ * 2. GitHub 風格反引號定界行內公式：`` $`formula`$ `` 與多反引號定界 `` $``formula``$ ``。
+ * 3. 獨立展示公式：單行 `$$formula$$` 與跨行多行區塊 `$$\nformula\n$$`（圍欄式 ```` ```math ```` 區塊由 `fence` 規則統一處理）。
+ * 4. 輸出包含 `data-math` 屬性之預留位置節點，供 KaTeX 非同步管線接管渲染。
  *
  * @param md MarkdownIt 解析器實例
  */
@@ -232,6 +247,47 @@ function mathPlugin(md: MarkdownItType): void {
 
     // 若前一個字元為反斜線（跳脫字元 \$），則不視為公式起始點
     if (start > 0 && src.charCodeAt(start - 1) === 0x5c /* \ */) {
+      return false;
+    }
+
+    // 優先處理 GitHub 風格反引號定界行內數學公式（$`formula`$ 或 $``formula``$，參見 Issue #22）
+    if (start + 1 < max && src.charCodeAt(start + 1) === 0x60 /* ` */) {
+      let tickEnd = start + 1;
+      while (tickEnd < max && src.charCodeAt(tickEnd) === 0x60) {
+        tickEnd++;
+      }
+      const tickLen = tickEnd - (start + 1);
+      const contentStart = tickEnd;
+
+      // 搜尋長度完全一致之閉合反引號序列，且其後方必須緊接 `$`
+      let cursor = contentStart;
+      while (cursor < max) {
+        if (src.charCodeAt(cursor) === 0x60 /* ` */) {
+          const closeStart = cursor;
+          while (cursor < max && src.charCodeAt(cursor) === 0x60) {
+            cursor++;
+          }
+          if (cursor - closeStart === tickLen) {
+            if (cursor < max && src.charCodeAt(cursor) === 0x24 /* $ */) {
+              const content = src.slice(contentStart, closeStart).trim();
+              if (!content) {
+                return false;
+              }
+              if (!silent) {
+                const token = state.push('math_inline', 'math', 0);
+                token.content = content;
+                token.markup = '$' + '`'.repeat(tickLen);
+              }
+              state.pos = cursor + 1;
+              return true;
+            }
+            // 首個同長度閉合反引號後未緊接 `$`（如 $`100` 元），立即放棄以避免跨段誤判
+            return false;
+          }
+        } else {
+          cursor++;
+        }
+      }
       return false;
     }
 
@@ -366,9 +422,7 @@ function mathPlugin(md: MarkdownItType): void {
   };
 
   md.renderer.rules.math_block = (tokens, idx) => {
-    const rawContent = tokens[idx].content;
-    const escaped = encodeURIComponent(rawContent);
-    return `<div class="katex-display-wrapper"><div class="katex-math-block" data-math="${escaped}">${escapeHtml(rawContent)}</div></div>\n`;
+    return renderMathBlockHtml(tokens[idx].content);
   };
 }
 
@@ -407,11 +461,14 @@ const defaultFenceRenderer: RendererRule = md.renderer.rules.fence || function (
 md.renderer.rules.fence = function (tokens, idx, options, env, self) {
   const token = tokens[idx];
   const info = token.info ? token.info.trim() : '';
-  const lang = info ? info.split(/\s+/)[0] : '';
+  const lang = info ? info.split(/\s+/)[0].toLowerCase() : '';
   if (lang === 'mermaid') {
     const rawContent = token.content.trim();
     const escaped = encodeURIComponent(rawContent);
     return `<div class="mermaid-wrapper"><div class="mermaid-diagram" data-raw="${escaped}">${escapeHtml(rawContent)}</div></div>\n`;
+  }
+  if (lang === 'math') {
+    return renderMathBlockHtml(token.content.trim());
   }
   return defaultFenceRenderer(tokens, idx, options, env, self);
 };
