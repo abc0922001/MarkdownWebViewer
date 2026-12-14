@@ -140,8 +140,8 @@ MarkdownWebViewer/
 
 ### 3. Markdown AST 擴充、KaTeX 動態渲染與 DOMPurify 消毒 (`src/renderer/markdown.ts`, `src/renderer/katex.ts`)
 * **`mathPlugin`（自訂 LaTeX 數學公式 AST 外掛）**：
-  * Inline 規則精準辨識 `$formula$`，嚴格檢查開啟 `$` 後不可為空白或數字、閉合 `$` 前不可為空白且後不可緊接數字，徹底防禦 `$20 and $30` 等貨幣金額誤判。
-  * Block 規則辨識單行 `$$...$$` 與跨行 `$$...$$` 展示區塊，轉譯為帶有 `data-math` 與 `data-display` 屬性之預留節點，交由 `src/renderer/katex.ts` 以 `import('katex')` 非同步渲染。
+  * Inline 規則精準辨識 `$formula$`，嚴格檢查開啟 `$` 後不可為空白或數字、閉合 `$` 前不可為空白且後不可緊接數字，徹底防禦 `$20 and $30` 等貨幣金額誤判；同時優先支援 GitHub 風格反引號定界行內公式（`` $`formula`$ `` 與多反引號 `` $``formula``$ ``），精準剝除定界反引號，且若首個同長度閉合反引號後未緊接 `$`（如 `` $`100` 元 ``）則立即退出交回原生 `backticks` 規則（Issue #22）。
+  * Block 規則辨識單行 `$$...$$` 與跨行 `$$...$$` 展示區塊，並透過 `fence` 規則攔截大小寫不敏感之圍欄式 ```` ```math ```` / `~~~math` 區塊（Issue #21，共用 `renderMathBlockHtml`，不誤攔截 `latex` / `tex`），轉譯為帶有 `data-math` 屬性之預留節點，交由 `src/renderer/katex.ts` 以 `import('katex')` 非同步渲染。
 * **`gfmAlertsPlugin`（自訂 GitHub 風格提示框 AST 外掛）**：
   * 於 `markdown-it` Core 階段掃描 `blockquote_open` Token，辨識首段開頭之 `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]`，注入對應 `.markdown-alert-*` 類別與 Lucide SVG 圖示，完整支援內部巢狀清單、表格與程式碼區塊。
 * **`gfmTasklistsPlugin`（自訂待辦核取方塊外掛）**：
@@ -219,7 +219,7 @@ MarkdownWebViewer/
 本節彙整專案目前的穩定狀態、歷次重大演進脈絡與標準作業程序（SOP），供接手開發之 AI Agent 快速進入狀況：
 
 ### 1. 目前專案狀態快照 (Current Project Snapshot)
-* **當前穩定版本**：`v1.3.4`（定義於 `package.json`）。
+* **當前穩定版本**：`v1.3.5`（定義於 `package.json`）。
 * **單元測試覆蓋**：共 **8 個測試檔案**（`formatter.test.ts`、`markdown.test.ts`、`mermaid.test.ts`、`katex.test.ts`、`html-exporter.test.ts`、`png-exporter.test.ts`、`switcher.test.ts`、`version.test.ts`），全數通過 Vitest 自動化驗證。
 * **預設主題與介面狀態**：`index.html` 預設掛載 `class="light"`（淺色紙張主題）與 `data-layout="split"`（雙欄對照模式）。
 
@@ -233,7 +233,10 @@ MarkdownWebViewer/
    * **Issue #19（行首單星號斜體遭誤判為無序清單）**：修復 `-項目` 補空格時，若遇到 `*斜體*` 開頭之段落，必須透過 `isStartsWithItalicAsterisk` 檢查 CommonMark 閉合性，防止將斜體拆壞為清單。
    * **Issue #20（粗體包裹行內程式碼之星號錯位與反引號邊界渲染）**：Gemini 複製含有行內反引號程式碼（`` `...` ``）的粗體段落時，常把閉合或開啟 `**` 塞進反引號內側（如 `` **絕對不要點選 `Wipe data/factory reset**` ``）。`fixMisplacedBoldInlineCode` 會先透過堆疊配對確認行外確實存在未配對粗體標記後才將星號移出反引號外，絕不誤傷合法的 `` `char**` ``、`` `src/**` ``、`` `**kwargs` `` 與 `` `**粗體**` ``；同時 `fixBoldInLine` 將 `\p{S}`（含 `` ` ``）納入 CommonMark 標點判定以補齊 CJK 交界空格。
    * **鐵律**：任何對 `formatter.ts` 的修改，都必須在 `src/utils/formatter.test.ts` 新增對應回歸測試，且必須同時驗證**單次修復正確性**與**二次執行冪等性（Idempotency）**。
-3. **純瀏覽「閱讀模式」與「PNG 長圖匯出」1:1 視覺對齊**：
+3. **GitHub 風格數學公式擴充（Issue #21、Issue #22）**：
+   * **Issue #21（圍欄式 ```` ```math ```` 區塊與長公式防截斷）**：`md.renderer.rules.fence` 僅攔截大小寫不敏感之 `math` 圍欄並共用 `renderMathBlockHtml`，保留 `latex` / `tex` 走 Highlight.js 高亮；`.katex-display-wrapper`（`preview.css` 與 `html-exporter.ts`）改以子節點 `.katex-math-block { margin: 0 auto; }` 取代 Flexbox `justify-content: center`，確保超寬公式可自左緣完整水平捲動不截斷。
+   * **Issue #22（反引號定界行內公式 `` $`...`$ ``）**：`mathInline` 於 `$` 起始且緊接反引號時優先配對同長度閉合反引號與緊鄰之 `$`（剝除定界反引號後交由 KaTeX 渲染，避免 TeX 將 `` ` `` 轉為左單引號 `‘`）；未緊接 `$` 時立即退出，絕不誤傷貨幣符號加一般行內程式碼（如 `` $`100` 元 ``）。
+4. **純瀏覽「閱讀模式」與「PNG 長圖匯出」1:1 視覺對齊**：
    * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式（位於 `src/styles/preview.css`），其容器寬度、內距（Padding）、字級與表格/圖表防截斷規則，必須與 `src/exporter/png-exporter.ts` 離屏沙盒設定保持 100% 同步，確保使用者在純瀏覽模式看到的畫面與匯出的 PNG 長圖完全一致。
 
 ### 3. 版本號升級標準作業程序 (Version Bump SOP)
