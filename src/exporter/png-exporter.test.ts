@@ -130,6 +130,7 @@ describe('PNG Exporter (png-exporter)', () => {
       expect(css).toContain('.png-export-sandbox .katex-math');
       expect(css).toContain('.png-export-sandbox .katex .katex-mathml');
       expect(css).toContain('clip-path: inset(50%) !important;');
+      expect(css).toContain('margin: 0 auto !important;');
     });
   });
 
@@ -317,6 +318,36 @@ describe('PNG Exporter (png-exporter)', () => {
           pixelRatio: 3,
         })
       );
+
+      document.body.removeChild(container);
+    });
+
+    it('深與淺色主題匯出時應完整複製官方 Mermaid Fallback SVG 至離屏沙盒並於完成後清除', async () => {
+      const container = document.createElement('div');
+      container.innerHTML =
+        '<div class="mermaid-wrapper"><div class="mermaid-diagram rendered" data-renderer="mermaid-fallback"><svg class="mermaid mermaid-zenuml"><text>OrderService</text></svg></div></div>';
+      document.body.appendChild(container);
+
+      for (const theme of ['light', 'dark'] as const) {
+        let clonedSvgText: string | null = null;
+        let hasZenumlClass = false;
+        vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node: HTMLElement) => {
+          const svg = node.querySelector('svg.mermaid-zenuml');
+          hasZenumlClass = svg !== null;
+          clonedSvgText = svg?.textContent ?? null;
+          return Promise.resolve(new Blob(['fallback-png'], { type: 'image/png' }));
+        });
+
+        await exportPng(container, {
+          title: `Fallback-${theme}`,
+          theme,
+          width: 834,
+        });
+
+        expect(hasZenumlClass).toBe(true);
+        expect(clonedSvgText).toBe('OrderService');
+        expect(document.querySelector('.png-export-sandbox')).toBeNull();
+      }
 
       document.body.removeChild(container);
     });

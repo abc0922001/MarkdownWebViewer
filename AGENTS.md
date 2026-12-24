@@ -38,7 +38,7 @@
 | **PWA / Service Worker** | vite-plugin-pwa | 2.0.x | 基於 Workbox 自動處理產物雜湊預快取清單（含 `.wasm`，上限放寬至 5MB）、Google Fonts 執行期快取與背景無感更新 |
 | **編輯器核心** | CodeMirror 6 | 6.x | 模組化設計、輕量，透過 `Compartment` 支援不重建 DOM 的主題、語法高亮與自動換行動態重配 |
 | **Markdown 解析** | markdown-it | 15.0.x | 高效符合 CommonMark/GFM 規範，透過自訂 AST 外掛擴充 LaTeX 公式、GFM Alerts 與 Tasklists |
-| **向量圖表編譯** | Ondine (`wevm/ondine`) | 0.0.3 | **Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，原生相容 33 種 Mermaid 圖表，搭配 **210B 輕量掛載 Runtime (`ondine`)** 與 `--ondine-*` CSS 變數零延遲主題切換，徹底取代舊版龐大的 `mermaid.js` (~2.5MB) |
+| **向量圖表編譯** | Ondine (`wevm/ondine`) + mermaid (Fallback) | 0.0.3 / 13.0.0 | **主力採用 Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，搭配 210B 掛載 Runtime (`ondine`) 與 `--ondine-*` 零延遲主題切換；當遇到 Ondine 尚未支援之冷門語法或圖表類型時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23） |
 | **數學公式引擎** | KaTeX | 0.19.x | **動態延遲非同步載入（Dynamic Import）**，出版級 LaTeX 數學排版，未含公式時維持 0 KB 負擔 |
 | **程式碼語法高亮** | highlight.js | 11.12.x | 採用 `lib/common` 語言子集打包以最小化體積，支援深/淺雙主題色彩 |
 | **安全消毒過濾** | DOMPurify | 3.4.x | 嚴格防禦 XSS 攻擊，自訂 SVG、MathML 與 `data-*` 屬性白名單保留向量圖表與公式節點 |
@@ -81,15 +81,15 @@ MarkdownWebViewer/
 │   │   ├── katex.test.ts               # KaTeX 渲染管線與錯誤防禦單元測試
 │   │   ├── markdown.ts                 # markdown-it 實例、Highlight.js 著色、GFM Alerts/Tasklists 外掛、LaTeX 解析、DOMPurify 消毒
 │   │   ├── markdown.test.ts            # Markdown 解析、GFM Alerts 巢狀、公式識別與 XSS 消毒單元測試
-│   │   ├── mermaid.ts                  # Ondine (Rust WASM) 依需求串流編譯、210B mount 掛載、--ondine-* 主題同步、RenderError 錯誤邊界
-│   │   └── mermaid.test.ts             # Ondine 圖表編譯、主題屬性與 RenderError 行列定位單元測試
+│   │   ├── mermaid.ts                  # 雙層圖表渲染管線：Ondine (Rust WASM) 主力 + 官方 mermaid 懶載入 Fallback + RenderError 錯誤邊界
+│   │   └── mermaid.test.ts             # Ondine 與官方 mermaid Fallback 圖表編譯、主題切換、隔離與離線恢復單元測試
 │   ├── styles/
 │   │   ├── base.css                    # 全域 Reset、自訂捲軸、Toast 動畫、[hidden] 全域強制保護
 │   │   ├── dropdown.css                # Linear 懸浮選單、匯出選單與閱讀模式選單彈出動畫
 │   │   ├── editor.css                  # CodeMirror 6 自訂樣式與 Gutters
 │   │   ├── layout.css                  # 頂部工具列、雙欄容器、專注模式懸浮膠囊、狀態列與響應式斷點
 │   │   ├── preview.css                 # 技術文件排版、表格、程式碼、Highlight.js、Mermaid 容器與 834px/412px 閱讀模式規格
-│   │   ├── print.css                   # @media print 高對比白底黑字列印、防跨頁截斷 (break-inside: avoid)、Ondine 列印樣式
+│   │   ├── print.css                   # @media print 高對比白底黑字列印、防跨頁截斷 (break-inside: avoid)、Ondine 與官方 Mermaid 列印樣式
 │   │   └── tokens.css                  # DESIGN.md 權威 Design Tokens (深色與淺色變數、--ondine-* 圖表色彩變數)
 │   ├── utils/
 │   │   ├── debounce.ts                 # 120ms 防彈跳排程器
@@ -109,7 +109,7 @@ MarkdownWebViewer/
 ├── plan.md                             # 產品初始架構與規格計畫書
 ├── README.md                           # 終端使用者專用之產品介紹、操作說明與功能指南
 ├── tsconfig.json                       # TypeScript 嚴格編譯設定
-├── vite.config.ts                      # Vite 相對路徑建置、inlineCssPlugin、PWA 設定與 Rollup manualChunks 分包
+├── vite.config.ts                      # Vite 相對路徑建置、inlineCssPlugin、Workbox PWA 快取（排除 mermaid-fallback-* 預快取改執行期快取）與 manualChunks 分包
 └── vitest.config.ts                    # Vitest 單元測試環境設定 (jsdom)
 ```
 
@@ -126,17 +126,21 @@ MarkdownWebViewer/
   * 於 `transformIndexHtml` 階段將 `%APP_VERSION%` 替換為 `pkg.version`，並將產出的 `.css` 資產直接替換為 `<style>...</style>` 內嵌標籤，隨後自 bundle 中移除獨立 CSS 檔案。
   * 透過 Vite `define` 注入 `__APP_VERSION__`、`__COMMIT_HASH__`（由 `git rev-parse --short HEAD` 取得）與 `__BUILD_TIME__`。
 
-### 2. Ondine (Rust/WASM) 向量圖表編譯管線 (`src/renderer/mermaid.ts`)
+### 2. Ondine (Rust/WASM) 主力與官方 Mermaid 懶載入 Fallback 雙層圖表管線 (`src/renderer/mermaid.ts`)
 * **依需求串流編譯 (`getOndineRenderer`)**：
   * 僅當預覽區出現 `.mermaid-diagram` 節點時，才透過 `WebAssembly.compileStreaming(fetch(allWasmUrl))` 載入並編譯 `ondine/compiler/wasm/all.wasm`（若環境不支援或 MIME 標頭不符則自動降級為 `fetch` + `arrayBuffer` + `WebAssembly.compile`）。
   * 提供 `initOndineRenderer(wasmModule)` 供單元測試環境（Vitest / jsdom）直接注入編譯好的 WASM 模組。
 * **防競態與 210B 掛載 (`renderMermaidDiagrams`)**：
-  * 每次呼叫遞增 `currentRenderToken`；非同步等待 WASM 載入後及迴圈渲染每個圖表前皆檢查 `token !== currentRenderToken`，確保快速打字時舊任務立即作廢。
-  * 呼叫 `renderer.render(rawCode, { idPrefix, responsive: true })` 產出 SVG 結構，再以 `ondine` 的 `mount(element, rendered)` 掛載，並為容器與 `<svg>` 標註 `data-theme="dark|light"`。
+  * 每次呼叫遞增 `currentRenderToken`；非同步等待 WASM 或 Fallback 載入後及迴圈渲染每個圖表前皆檢查 `token !== currentRenderToken`，確保快速打字時舊任務立即作廢。
+  * 主力呼叫 `renderer.render(rawCode, { idPrefix, responsive: true })` 產出 SVG 結構，再以 `ondine` 的 `mount(element, rendered)` 掛載，並為容器標註 `data-renderer="ondine"` 與 `data-theme="dark|light"`。
 * **`--ondine-*` CSS 變數驅動主題切換**：
-  * 圖表配色完全由 `src/styles/tokens.css`（以及匯出時內嵌於 `html-exporter.ts` 與 `print.css`）中的 `--ondine-*` CSS 自訂屬性控制。切換深淺色主題時無須重新呼叫 WASM 編譯器，達成 0ms 主題切換。
+  * 主力圖表配色完全由 `src/styles/tokens.css`（以及匯出時內嵌於 `html-exporter.ts` 與 `print.css`）中的 `--ondine-*` CSS 自訂屬性控制。切換深淺色主題時無須重新呼叫 WASM 編譯器，達成 0ms 主題切換；若官方 Fallback 已載入，則同步呼叫 `mermaidFallbackInstance.initialize(...)` 更新主題。
+* **官方 `mermaid` 按需 Fallback 備援 (Issue #23)**：
+  * 僅於 Ondine 拋出解析例外時，才動態呼叫 `import('mermaid')`（型別匯入限定於頂部 `import type`）以相同原始碼重試渲染一次，成功時標註 `data-renderer="mermaid-fallback"`，且嚴格對齊 `DESIGN.md` 深淺色 `themeVariables` 與 `print.css` `--mermaid-*` 列印覆寫變數。
+  * 建置期於 `vite.config.ts` 的 `manualChunks` 將 `mermaid` / `@mermaid-js/*` 拆分至 `mermaid-fallback-core`、`mermaid-fallback-<diagram>` 與 `mermaid-fallback-ascii`；Workbox 透過 `globIgnores: ['**/mermaid-fallback-*.js']` 排除於安裝期預快取外，並以 `CacheFirst` 的 `runtimeCaching`（`mermaid-fallback-chunks`）快取曾載入過之 Fallback Chunks。
+  * 若離線動態匯入失敗，會重置 `mermaidFallbackPromise = null` 以便恢復連線後重試。
 * **`RenderError` 精準錯誤邊界**：
-  * 語法未完成或錯誤時捕獲 `RenderError`，提取 `err.line` 與 `err.column` 顯示 `[行 X, 欄 Y]` 微型提示框，不污染全域 DOM 且不中斷其餘圖表渲染。
+  * 若 Ondine 與官方 `mermaid` 雙邊皆失敗（或離線無法載入 Fallback），自動呼叫 `cleanupFallbackTempNodes` 清除殘留暫態節點，並以原始 `ondineErr` 提取 `err.line` 與 `err.column` 顯示 `[行 X, 欄 Y]` 微型提示框，不污染全域 DOM 且不中斷其餘圖表渲染。
 
 ### 3. Markdown AST 擴充、KaTeX 動態渲染與 DOMPurify 消毒 (`src/renderer/markdown.ts`, `src/renderer/katex.ts`)
 * **`mathPlugin`（自訂 LaTeX 數學公式 AST 外掛）**：
@@ -224,9 +228,10 @@ MarkdownWebViewer/
 * **預設主題與介面狀態**：`index.html` 預設掛載 `class="light"`（淺色紙張主題）與 `data-layout="split"`（雙欄對照模式）。
 
 ### 2. 歷次重大架構演進與回歸防線交接 (Historical Context & Regression Guards)
-1. **圖表引擎由 `mermaid.js` 遷移至 `Ondine` Rust/WASM (`v1.3.0`)**：
-   * 早期版本使用 `mermaid` npm 套件，因打包體積過大（~2.5MB）且容易造成功耗與排版抖動，已於 `v1.3.0` 全面替換為 `ondine` (`0.0.3`)。
-   * **交接注意事項**：`src/renderer/mermaid.ts` 的檔名與公開函式名稱（`renderMermaidDiagrams`、`setMermaidTheme`）為了維持模組介面穩定而保留，但底層已完全改用 `ondine` 與 `ondine/compiler/wasm`。任何圖表顏色或匯出樣式修改，請直接調整 `tokens.css`、`html-exporter.ts` 與 `print.css` 中的 `--ondine-*` 變數，**嚴禁重新安裝或引入 `mermaid` 套件**。
+1. **圖表引擎由 `mermaid.js` 遷移至 `Ondine` 主力 (`v1.3.0`) 並新增官方 `mermaid` 懶載入 Fallback (Issue #23)**：
+   * 早期版本直接依賴 `mermaid` 渲染所有圖表，造成打包體積過大與排版抖動，已於 `v1.3.0` 將主力引擎全面替換為 `ondine` (`0.0.3`, Rust/WASM)。
+   * **Issue #23 備援架構**：因 Ondine 仍處於 `0.0.x` 階段，部分冷門語法或圖表類型（如 `zenuml`、`json`、`yaml`）可能解析失敗，因此保留 Ondine 為第一線主力渲染器，並重新引入官方 `mermaid` (`^13.0.0`) 僅作為動態 `import('mermaid')` 備援引擎。
+   * **回歸防線**：`src/renderer/mermaid.ts` 的檔名與既有公開函式介面維持不變；**嚴禁將官方 `mermaid` 靜態匯入首屏 Bundle**、**嚴禁將 `mermaid-fallback-*.js` 無差別納入 Workbox 安裝期 Precache**，且一般圖表色彩與主題調整仍須優先維護 `tokens.css`、`html-exporter.ts` 與 `print.css` 中的 `--ondine-*` 變數。
 2. **AI 自動修正引擎 (`src/utils/formatter.ts`) 的邊界案例防線**：
    * **Issue #17（遺失縮排之巢狀子清單）**：支援「冒號結尾父項」與「純粗體標題父項 (`* **標題**`)」兩種推導模式，但必須確保**平行純粗體清單**（如連續兩行 `* **項目 A**` 與 `* **項目 B**`）維持同級不縮排。
    * **Issue #18（粗體包裹超連結之星號錯位）**：Gemini 複製含有超連結的粗體段落時，常把閉合 `**` 塞進最後一個超連結的方括號內（如 `[Notesnook**](url)`）。`fixMisplacedBoldLinks` 會根據前後未配對星號奇偶數精準將星號移出方括號外，且絕不誤動合法的內部粗體（如 `[**完整粗體**](url)`）。

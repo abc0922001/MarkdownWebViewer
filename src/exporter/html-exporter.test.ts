@@ -100,4 +100,16 @@ describe('HTML Exporter (exportHtml)', () => {
     // 驗證 .katex-display-wrapper 樣式區塊具備完整的大括號閉合，無語法截斷或嵌套錯誤
     expect(htmlText).toMatch(/\.katex-display-wrapper\s*\{[^}]*overflow-x:\s*auto;\s*\}/);
   });
+
+  it('當渲染內容包含官方 Mermaid Fallback 圖表時，匯出 HTML 應完整保留 SVG 與寬度規則', async () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div class="mermaid-wrapper"><div class="mermaid-diagram rendered" data-renderer="mermaid-fallback" data-theme="dark"><svg class="mermaid mermaid-zenuml" data-theme="dark"><text>OrderService</text></svg></div></div>';
+
+    exportHtml(container, '圖表文件', 'dark');
+    const htmlText = await (createdBlob as Blob).text();
+    expect(htmlText).toContain('mermaid-zenuml');
+    expect(htmlText).toContain('OrderService');
+    expect(htmlText).toContain('.mermaid-wrapper .mermaid-diagram { width: 100%; }');
+  });
 });

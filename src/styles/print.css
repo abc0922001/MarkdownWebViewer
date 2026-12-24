@@ -142,6 +142,26 @@
     --ondine-muted: #475569 !important;
     --ondine-accent: #4F5AB8 !important;
     --ondine-critical: #DC2626 !important;
+    --mermaid-background: #FAFAFA !important;
+    --mermaid-primaryColor: #EEF0FF !important;
+    --mermaid-primaryTextColor: #0F172A !important;
+    --mermaid-primaryBorderColor: #4F5AB8 !important;
+    --mermaid-lineColor: #334155 !important;
+    --mermaid-secondaryColor: #F1F5F9 !important;
+    --mermaid-tertiaryColor: #FFFFFF !important;
+    --mermaid-textColor: #0F172A !important;
+    --mermaid-mainBkg: #FFFFFF !important;
+    --mermaid-nodeBorder: #4F5AB8 !important;
+    --mermaid-nodeTextColor: #0F172A !important;
+    --mermaid-titleColor: #0F172A !important;
+    --mermaid-clusterBkg: #F1F5F9 !important;
+    --mermaid-clusterBorder: #CBD5E1 !important;
+    --mermaid-edgeLabelBackground: #FAFAFA !important;
+    --mermaid-actorBkg: #FFFFFF !important;
+    --mermaid-actorBorder: #4F5AB8 !important;
+    --mermaid-noteBkgColor: #EEF0FF !important;
+    --mermaid-noteTextColor: #0F172A !important;
+    --mermaid-noteBorderColor: #4F5AB8 !important;
     filter: none !important;
   }
 

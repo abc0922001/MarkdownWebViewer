@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { wasm as allWasm } from 'ondine/compiler/wasm/all';
 import {
   getActiveTheme,
   setMermaidTheme,
   initOndineRenderer,
+  isMermaidFallbackLoaded,
+  setMermaidFallbackLoader,
   renderMermaidDiagrams,
 } from './mermaid';
 
@@ -17,9 +19,13 @@ describe('Mermaid / Ondine Renderer (主題切換與圖表渲染防護)', () => 
   beforeEach(() => {
     document.documentElement.className = 'light';
     document.body.innerHTML = '';
+    // 抑制 JSDOM 未實作 Canvas getContext 之 stderr 輸出，使 mermaid 13 使用內建確定性字型度量表
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   });
 
   afterEach(() => {
+    setMermaidFallbackLoader(null);
+    vi.restoreAllMocks();
     document.documentElement.className = 'light';
     document.body.innerHTML = '';
   });
@@ -186,5 +192,182 @@ describe('Mermaid / Ondine Renderer (主題切換與圖表渲染防護)', () => 
       expect(result).toBe(true);
       expect(diagramEl.querySelector('svg')).toBeNull();
     });
+  });
+
+  describe('官方 Mermaid Fallback 渲染管線 (Issue #23)', () => {
+    const zenumlCode = `zenuml
+  title 訂單建立流程
+  Client->OrderService.create() {
+    DB.insert()
+    return ok
+  }`;
+
+    const jsonCode = `json
+  { "engine": "Ondine WASM", "fallback": "mermaid 13.0.0" }`;
+
+    it('Ondine 可成功渲染 flowchart 與 sequenceDiagram 時，不應觸發官方 mermaid 載入', async () => {
+      const spyLoader = vi.fn(async () => {
+        throw new Error('Should not be called');
+      });
+      setMermaidFallbackLoader(spyLoader);
+
+      const container = document.createElement('div');
+      const flowEl = document.createElement('div');
+      flowEl.className = 'mermaid-diagram';
+      flowEl.dataset.raw = encodeURIComponent('graph TD\nA[開始] --> B[結束]');
+      const seqEl = document.createElement('div');
+      seqEl.className = 'mermaid-diagram';
+      seqEl.dataset.raw = encodeURIComponent('sequenceDiagram\nA->>B: Hello');
+      container.append(flowEl, seqEl);
+      document.body.appendChild(container);
+
+      const result = await renderMermaidDiagrams(container, 'light');
+      expect(result).toBe(true);
+      expect(spyLoader).not.toHaveBeenCalled();
+      expect(isMermaidFallbackLoaded()).toBe(false);
+      expect(flowEl.dataset.renderer).toBe('ondine');
+      expect(seqEl.dataset.renderer).toBe('ondine');
+    });
+
+    it('Ondine 不支援之 zenuml 與 json 圖表應透過官方 mermaid Fallback 成功渲染', async () => {
+      setMermaidFallbackLoader(null);
+
+      const container = document.createElement('div');
+      const zenumlEl = document.createElement('div');
+      zenumlEl.className = 'mermaid-diagram';
+      zenumlEl.dataset.raw = encodeURIComponent(zenumlCode);
+
+      const jsonEl = document.createElement('div');
+      jsonEl.className = 'mermaid-diagram';
+      jsonEl.dataset.raw = encodeURIComponent(jsonCode);
+
+      container.append(zenumlEl, jsonEl);
+      document.body.appendChild(container);
+
+      const result = await renderMermaidDiagrams(container, 'light');
+      expect(result).toBe(true);
+      expect(isMermaidFallbackLoaded()).toBe(true);
+
+      expect(zenumlEl.dataset.renderer).toBe('mermaid-fallback');
+      expect(zenumlEl.classList.contains('rendered')).toBe(true);
+      const zenumlSvg = zenumlEl.querySelector('svg');
+      expect(zenumlSvg).not.toBeNull();
+      expect(zenumlSvg?.classList.contains('mermaid')).toBe(true);
+      expect(zenumlSvg?.textContent).toContain('OrderService');
+
+      expect(jsonEl.dataset.renderer).toBe('mermaid-fallback');
+      expect(jsonEl.classList.contains('rendered')).toBe(true);
+      const jsonSvg = jsonEl.querySelector('svg');
+      expect(jsonSvg).not.toBeNull();
+      expect(jsonSvg?.classList.contains('mermaid')).toBe(true);
+      expect(jsonSvg?.textContent).toContain('Ondine WASM');
+    }, 20000);
+
+    it('Fallback 圖表在淺色與深色主題下應正確切換 data-theme 與內嵌色彩變數', async () => {
+      setMermaidFallbackLoader(null);
+
+      const containerLight = document.createElement('div');
+      const lightEl = document.createElement('div');
+      lightEl.className = 'mermaid-diagram';
+      lightEl.dataset.raw = encodeURIComponent(zenumlCode);
+      containerLight.appendChild(lightEl);
+      document.body.appendChild(containerLight);
+
+      const lightOk = await renderMermaidDiagrams(containerLight, 'light');
+      expect(lightOk).toBe(true);
+      expect(lightEl.dataset.theme).toBe('light');
+      const lightSvg = lightEl.querySelector('svg');
+      expect(lightSvg?.getAttribute('data-theme')).toBe('light');
+      expect(lightSvg?.getAttribute('style')).toContain('#08090A');
+
+      document.documentElement.className = 'dark';
+      const containerDark = document.createElement('div');
+      const darkEl = document.createElement('div');
+      darkEl.className = 'mermaid-diagram';
+      darkEl.dataset.raw = encodeURIComponent(zenumlCode);
+      containerDark.appendChild(darkEl);
+      document.body.appendChild(containerDark);
+
+      const darkOk = await renderMermaidDiagrams(containerDark, 'dark');
+      expect(darkOk).toBe(true);
+      expect(darkEl.dataset.theme).toBe('dark');
+      const darkSvg = darkEl.querySelector('svg');
+      expect(darkSvg?.getAttribute('data-theme')).toBe('dark');
+      expect(darkSvg?.getAttribute('style')).toContain('#F7F8F8');
+    }, 20000);
+
+    it('雙邊皆失敗之語法錯誤應保留 Ondine 行列資訊且不殘留暫態節點', async () => {
+      setMermaidFallbackLoader(null);
+
+      const container = document.createElement('div');
+      const brokenEl = document.createElement('div');
+      brokenEl.className = 'mermaid-diagram';
+      brokenEl.dataset.raw = encodeURIComponent('graph TD\n[BrokenSyntax???');
+      container.appendChild(brokenEl);
+      document.body.appendChild(container);
+
+      const result = await renderMermaidDiagrams(container, 'light');
+      expect(result).toBe(false);
+
+      const errorEl = brokenEl.querySelector('.mermaid-error');
+      expect(errorEl).not.toBeNull();
+      expect(errorEl?.textContent).toContain('[行 2, 欄 1]');
+      expect(document.body.querySelectorAll('[id^="dmermaid-fallback-"]').length).toBe(0);
+    }, 20000);
+
+    it('多張圖表混合時應彼此隔離：Ondine、Fallback 皆正常繪製，破損圖表顯示錯誤', async () => {
+      setMermaidFallbackLoader(null);
+
+      const container = document.createElement('div');
+      const ondineEl = document.createElement('div');
+      ondineEl.className = 'mermaid-diagram';
+      ondineEl.dataset.raw = encodeURIComponent('graph TD\nA[主引擎] --> B[正常]');
+
+      const fallbackEl = document.createElement('div');
+      fallbackEl.className = 'mermaid-diagram';
+      fallbackEl.dataset.raw = encodeURIComponent(zenumlCode);
+
+      const brokenEl = document.createElement('div');
+      brokenEl.className = 'mermaid-diagram';
+      brokenEl.dataset.raw = encodeURIComponent('graph TD\n[BrokenSyntax???');
+
+      container.append(ondineEl, fallbackEl, brokenEl);
+      document.body.appendChild(container);
+
+      const result = await renderMermaidDiagrams(container, 'light');
+      expect(result).toBe(false);
+
+      expect(ondineEl.dataset.renderer).toBe('ondine');
+      expect(ondineEl.querySelector('svg')).not.toBeNull();
+
+      expect(fallbackEl.dataset.renderer).toBe('mermaid-fallback');
+      expect(fallbackEl.querySelector('svg')).not.toBeNull();
+
+      expect(brokenEl.querySelector('.mermaid-error')).not.toBeNull();
+    }, 20000);
+
+    it('離線或動態匯入失敗時應安全降級為錯誤提示，恢復後可重新載入成功', async () => {
+      setMermaidFallbackLoader(() => Promise.reject(new Error('Network offline')));
+
+      const container = document.createElement('div');
+      const diagramEl = document.createElement('div');
+      diagramEl.className = 'mermaid-diagram';
+      diagramEl.dataset.raw = encodeURIComponent(zenumlCode);
+      container.appendChild(diagramEl);
+      document.body.appendChild(container);
+
+      const failResult = await renderMermaidDiagrams(container, 'light');
+      expect(failResult).toBe(false);
+      expect(isMermaidFallbackLoaded()).toBe(false);
+      expect(diagramEl.querySelector('.mermaid-error')).not.toBeNull();
+
+      // 恢復預設載入器後應能重新發起載入並成功渲染
+      setMermaidFallbackLoader(null);
+      const recoverResult = await renderMermaidDiagrams(container, 'light');
+      expect(recoverResult).toBe(true);
+      expect(isMermaidFallbackLoaded()).toBe(true);
+      expect(diagramEl.dataset.renderer).toBe('mermaid-fallback');
+      expect(diagramEl.querySelector('svg')).not.toBeNull();
+    }, 20000);
   });
 });

@@ -24,6 +24,7 @@
     "katex": "^0.19.1",
     "lucide": "^1.72.0",
     "markdown-it": "^15.0.3",
+    "mermaid": "^13.0.0",
     "ondine": "0.0.3"
   },
   "devDependencies": {

@@ -151,7 +151,8 @@ export function exportHtml(
       justify-content: center;
       overflow-x: auto;
     }
-    .mermaid-wrapper svg { max-width: 100%; height: auto; }
+    .mermaid-wrapper .mermaid-diagram { width: 100%; }
+    .mermaid-wrapper svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
     .katex-display-wrapper {
       margin: 1.5em 0;
       padding: 16px 20px;

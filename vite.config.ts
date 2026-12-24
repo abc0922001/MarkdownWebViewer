@@ -100,7 +100,24 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,txt,woff,woff2,ttf,wasm}'],
         // 放寬預快取大小上限至 5MB，確保動態分割之大型 Ondine WASM 與 KaTeX 模組得以順利預先快取
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // 官方 mermaid Fallback Chunks 體積龐大且僅於 Ondine 解析失敗時使用，不納入安裝期預快取，改以執行期快取
+        globIgnores: ['**/mermaid-fallback-*.js'],
         runtimeCaching: [
+          {
+            // 曾於連線狀態載入過之 Fallback Chunk 會被快取，供後續離線使用
+            urlPattern: /\/assets\/mermaid-fallback-[^/?#]+\.js(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mermaid-fallback-chunks',
+              expiration: {
+                maxEntries: 48,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -155,6 +172,21 @@ export default defineConfig({
          * 達成初次載入與延遲載入模組之清晰隔離。
          */
         manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          // 官方 mermaid Fallback：核心、各圖表外掛與 ASCII 渲染器分別獨立成 mermaid-fallback-* Chunk
+          if (
+            normalizedId.includes('/node_modules/mermaid/') ||
+            normalizedId.includes('/node_modules/@mermaid-js/')
+          ) {
+            if (normalizedId.includes('/ascii/')) {
+              return 'mermaid-fallback-ascii';
+            }
+            const diagramMatch = normalizedId.match(/\/node_modules\/@mermaid-js\/diagram-([^/]+)\//);
+            if (diagramMatch) {
+              return `mermaid-fallback-${diagramMatch[1]}`;
+            }
+            return 'mermaid-fallback-core';
+          }
           if (id.includes('preload-helper')) {
             return 'helpers';
           }

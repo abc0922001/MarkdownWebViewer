@@ -241,7 +241,14 @@ html.light .markdown-body code:not(pre code) {
   border-color: var(--border-medium);
 }
 
+/* 確保官方 Mermaid v13 產出之 width="100%" SVG 在 flex column 容器中不會塌陷 */
+.mermaid-wrapper .mermaid-diagram {
+  width: 100%;
+}
+
 .mermaid-wrapper svg {
+  display: block;
+  margin: 0 auto;
   max-width: 100%;
   height: auto;
 }

@@ -278,6 +278,7 @@ export function buildExportSandboxStyles(
       max-width: 100% !important;
       height: auto !important;
       display: block !important;
+      margin: 0 auto !important;
       box-sizing: border-box !important;
     }
     .png-export-sandbox .mermaid-error {
