@@ -232,7 +232,7 @@ describe('PNG Exporter (png-exporter)', () => {
 
       let capturedPadding = '';
       let capturedWidth = '';
-      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node: HTMLElement) => {
+      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node) => {
         capturedPadding = node.style.padding;
         capturedWidth = node.style.width;
         return Promise.resolve(new Blob(['mobile-png'], { type: 'image/png' }));
@@ -258,7 +258,7 @@ describe('PNG Exporter (png-exporter)', () => {
 
       let capturedPadding = '';
       let capturedWidth = '';
-      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node: HTMLElement) => {
+      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node) => {
         capturedPadding = node.style.padding;
         capturedWidth = node.style.width;
         return Promise.resolve(new Blob(['tablet-png'], { type: 'image/png' }));
@@ -284,7 +284,7 @@ describe('PNG Exporter (png-exporter)', () => {
       document.body.appendChild(container);
 
       let capturedCloneId: string | null = 'not-checked';
-      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node: HTMLElement) => {
+      vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node) => {
         const clonedArticle = node.querySelector('article');
         capturedCloneId = clonedArticle ? clonedArticle.getAttribute('id') : null;
         return Promise.resolve(new Blob(['id-check'], { type: 'image/png' }));
@@ -331,7 +331,7 @@ describe('PNG Exporter (png-exporter)', () => {
       for (const theme of ['light', 'dark'] as const) {
         let clonedSvgText: string | null = null;
         let hasZenumlClass = false;
-        vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node: HTMLElement) => {
+        vi.mocked(htmlToImage.toBlob).mockImplementationOnce((node) => {
           const svg = node.querySelector('svg.mermaid-zenuml');
           hasZenumlClass = svg !== null;
           clonedSvgText = svg?.textContent ?? null;
