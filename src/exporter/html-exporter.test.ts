@@ -133,4 +133,26 @@ describe('HTML Exporter (exportHtml)', () => {
     expect(darkHtml).toContain('--table-header-bg: #141516;');
     expect(darkHtml).toContain('--table-row-stripe: rgba(255, 255, 255, 0.025);');
   });
+
+  it('匯出 HTML 應同步中英自動留白、標點擠壓、重設規則與深淺主題正文字重（淺色 400 / 深色 380）', async () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<h2>章節</h2><p>內文 128&nbsp;GB</p>';
+
+    exportHtml(container, '排版淺色', 'light');
+    const lightHtml = await (createdBlob as Blob).text();
+    expect(lightHtml).toContain('text-autospace: normal;');
+    expect(lightHtml).toContain('text-spacing-trim: normal;');
+    expect(lightHtml).toContain('text-autospace: no-autospace;');
+    expect(lightHtml).toContain('text-spacing-trim: space-all;');
+    expect(lightHtml).toContain('font-weight: 400;');
+    expect(lightHtml).not.toContain('font-weight: 380;');
+
+    exportHtml(container, '排版深色', 'dark');
+    const darkHtml = await (createdBlob as Blob).text();
+    expect(darkHtml).toContain('text-autospace: normal;');
+    expect(darkHtml).toContain('text-spacing-trim: normal;');
+    expect(darkHtml).toContain('text-autospace: no-autospace;');
+    expect(darkHtml).toContain('text-spacing-trim: space-all;');
+    expect(darkHtml).toContain('font-weight: 380;');
+  });
 });

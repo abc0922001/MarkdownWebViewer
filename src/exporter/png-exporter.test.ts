@@ -142,6 +142,23 @@ describe('PNG Exporter (png-exporter)', () => {
       expect(desktopCss).toContain('white-space: nowrap !important;');
       expect(desktopCss).toContain('padding: 8px 12px !important;');
     });
+
+    it('應同步中英自動留白重設與深淺主題正文字重（淺色 400 / 深色 380）且移除 h2 底線', () => {
+      const lightCss = buildExportSandboxStyles(true, false, false);
+      expect(lightCss).toContain('font-weight: 400;');
+      expect(lightCss).not.toContain('font-weight: 380;');
+      expect(lightCss).toContain('text-autospace: normal;');
+      expect(lightCss).toContain('text-spacing-trim: normal;');
+      expect(lightCss).toContain('text-autospace: no-autospace !important;');
+      expect(lightCss).toContain('text-spacing-trim: space-all !important;');
+      expect(lightCss).toContain('margin-top: 2.2em !important;');
+      expect(lightCss).toContain('margin-bottom: 0.5em !important;');
+      expect(lightCss).not.toMatch(/\.png-export-sandbox h2\s*\{[^}]*border-bottom:/);
+
+      const darkCss = buildExportSandboxStyles(false, false, false);
+      expect(darkCss).toContain('font-weight: 380;');
+      expect(darkCss).toContain('text-autospace: normal;');
+    });
   });
 
   describe('exportPng', () => {

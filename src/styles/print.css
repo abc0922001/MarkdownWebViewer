@@ -47,6 +47,19 @@
     padding: 0 !important;
     color: #111827 !important;
     font-size: 11pt !important;
+    font-weight: 400 !important;
+    text-autospace: normal;
+    text-spacing-trim: normal;
+  }
+
+  .markdown-body > * {
+    max-inline-size: 100% !important;
+  }
+
+  .markdown-body :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper),
+  .markdown-body :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper) * {
+    text-autospace: no-autospace !important;
+    text-spacing-trim: space-all !important;
   }
 
   .markdown-body h1,

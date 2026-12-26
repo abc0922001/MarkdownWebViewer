@@ -143,8 +143,19 @@ export function buildExportSandboxStyles(
       --ondine-radius: 6px;
       --ondine-stroke: 1.75px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif !important;
+      font-weight: ${isLight ? '400' : '380'};
+      text-autospace: normal;
+      text-spacing-trim: normal;
       word-wrap: break-word !important;
       overflow-wrap: anywhere !important;
+    }
+    .png-export-sandbox :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper),
+    .png-export-sandbox :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper) * {
+      text-autospace: no-autospace !important;
+      text-spacing-trim: space-all !important;
+    }
+    .png-export-sandbox :is(pre, code:not(pre code), kbd, samp) {
+      font-weight: 400 !important;
     }
     .png-export-sandbox, .png-export-sandbox * {
       scrollbar-width: none !important;
@@ -424,9 +435,7 @@ export function buildExportSandboxStyles(
     }
     .png-export-sandbox h2 {
       font-size: ${h2Size} !important;
-      border-bottom: 1px solid ${borderColor} !important;
-      padding-bottom: 0.25em !important;
-      margin-top: 1.4em !important;
+      margin-top: 2.2em !important;
       margin-bottom: 0.5em !important;
       color: ${textColor} !important;
       word-break: break-word !important;
@@ -434,13 +443,21 @@ export function buildExportSandboxStyles(
     }
     .png-export-sandbox h3 {
       font-size: ${h3Size} !important;
-      margin-top: 1.3em !important;
-      margin-bottom: 0.5em !important;
+      margin-top: 1.8em !important;
+      margin-bottom: 0.4em !important;
       color: ${textColor} !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
     }
-    .png-export-sandbox h4, .png-export-sandbox h5, .png-export-sandbox h6 {
+    .png-export-sandbox h4 {
+      font-size: 1.08em !important;
+      margin-top: 1.5em !important;
+      margin-bottom: 0.35em !important;
+      color: ${textColor} !important;
+      word-break: break-word !important;
+      overflow-wrap: anywhere !important;
+    }
+    .png-export-sandbox h5, .png-export-sandbox h6 {
       color: ${textColor} !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
@@ -449,6 +466,7 @@ export function buildExportSandboxStyles(
       font-size: ${bodyFontSize} !important;
       line-height: ${bodyLineHeight} !important;
       color: ${textColor} !important;
+      text-wrap: pretty;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
     }

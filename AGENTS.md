@@ -150,11 +150,17 @@ MarkdownWebViewer/
   * 於 `markdown-it` Core 階段掃描 `blockquote_open` Token，辨識首段開頭之 `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]`，注入對應 `.markdown-alert-*` 類別與 Lucide SVG 圖示，完整支援內部巢狀清單、表格與程式碼區塊。
 * **`gfmTasklistsPlugin`（自訂待辦核取方塊外掛）**：
   * 將清單項開頭之 `[ ] `、`[x] `、`[X] ` 轉為 `<input class="task-list-item-checkbox" type="checkbox" disabled>`。
+* **`typographyPlugin`（數值與單位不換行外掛，`typography_nbsp`）**：
+  * 掛載於 Core 規則 `inline` 階段後方，僅掃描 `inline` Token 之純 `text` 子節點，將「數值 + 單一半形空格（`\x20`）+ 常見中／英文或符號單位」（涵蓋儲存傳輸、時間頻率、CSS 單位、溫度度量與中文量詞）替換為 `\u00A0`（不換行空格）。
+  * 嚴格跳過 `code_inline`、`math_inline`、`html_inline`、`fence`、連結 `href`、自動連結與原始行內 HTML `<code>` / `<kbd>` / `<samp>` / `<pre>` 區間，並透過 URL 優先匹配與左側負向後行斷言防禦裸網址、型號代碼（如 `MP3 個別音軌`、`UTF-8 個字元`）與版號（如 `1.3.8 項`）誤判。
 * **DOMPurify 白名單防護**：
   * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤與 `data-raw`、`data-math`、`data-display`、`data-theme`、`tabindex`、`role`、`aria-label` 等自訂與無障礙屬性。
-* **無障礙 `.table-wrapper` 與全寬表格排版（`markdown.ts`, `tokens.css`, `preview.css`）**：
+* **現代排版版心、中英自動留白與無障礙 `.table-wrapper`（`markdown.ts`, `tokens.css`, `preview.css`, `html-exporter.ts`, `png-exporter.ts`, `print.css`）**：
   * `md.renderer.rules.table_open` / `table_close` 將 GFM 表格封裝於 `<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格">`，內層維持原生 `display: table; inline-size: 100%` 與 `font-variant-numeric: tabular-nums`。
-  * 預覽區 `.markdown-body` 預設解除 `860px` 上限（改為 `inline-size: 100%; max-inline-size: 100%` 搭配左右 `40px` 內距），移除 `th, td` 上會切碎數字與短詞的 `overflow-wrap: anywhere`；表頭 `th` 與表格內行內 `code` 維持 `white-space: nowrap`，空間不足時於 `.table-wrapper` 啟用水平捲動與 `overscroll-behavior-x: contain`。
+  * 預設自適應閱讀模式下透過 `@property --prose-measure` 於 `.markdown-body` 以正文字號計算 `40ic` 向下繼承，使純文字區塊（`h1`–`h6`、`p`、`ul`、`ol`、`blockquote`、`hr`、`.markdown-alert`）限制於 `min(100%, var(--prose-measure, 40ic))` 並左緣切齊水平置中；寬型區塊（`.table-wrapper`、`pre`、`.mermaid-wrapper`、`.katex-display-wrapper`）破格延展至 `min(100%, 960px)` 置中（列印模式則重設為 `100%`）。
+  * 移除 `h2` 分隔底線，改採親密性段距（`h2` `2.2em/0.5em`、`h3` `1.8em/0.4em`、`h4` `1.5em/0.35em`），`p`、`li`、`blockquote` 啟用 `text-wrap: pretty`；全文啟用 `text-autospace: normal; text-spacing-trim: normal;`，並於 `pre`、`code`、`kbd`、`samp`、`.katex*`、`.mermaid-wrapper` 重設為 `no-autospace` 與 `space-all`。
+  * `index.html` 直接以 `<link rel="stylesheet">` 載入可變字體 `Inter:wght@300..700`（`display=swap`），淺色模式維持正文字重 `400`，深色模式（`html.dark`）微調細至 `380` 以抵銷黑底白字視覺溢光感，列印回復 `400`。
+  * 移除 `th, td` 上會切碎數字與短詞的 `overflow-wrap: anywhere`；表頭 `th` 與表格內行內 `code` 維持 `white-space: nowrap`，空間不足時於 `.table-wrapper` 啟用水平捲動與 `overscroll-behavior-x: contain`。
   * 深淺雙主題表格色彩統一由 `tokens.css` 的 `--table-bg`、`--table-header-bg`、`--table-row-stripe`、`--table-row-hover` 驅動，並同步對齊 `html-exporter.ts`、`png-exporter.ts`（桌面寬版重置 `.table-wrapper` 防雙重邊框，`tablet`/`mobile` 維持防截斷換行）與 `print.css`（列印取消溢出隱藏並允許換行防裁切）。
 
 ### 4. AI / Gemini Markdown 智慧修復引擎 (`src/utils/formatter.ts`)

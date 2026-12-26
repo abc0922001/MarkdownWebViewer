@@ -427,6 +427,115 @@ function mathPlugin(md: MarkdownItType): void {
 }
 
 /**
+ * 常見英文與符號單位清單（依字元長度降冪排列以防短前綴搶配，區分大小寫）。
+ */
+const EN_NUMBER_UNITS = [
+  'Tbps', 'Gbps', 'Mbps', 'kbps', 'Kbps', 'mins', 'vmin', 'vmax',
+  'bps', 'PiB', 'TiB', 'GiB', 'MiB', 'KiB', 'hrs', 'min', 'sec',
+  'dvh', 'svh', 'lvh', 'dvw', 'svw', 'lvw', 'rem', 'dpi', 'ppi',
+  'THz', 'GHz', 'MHz', 'kHz', 'fps', 'FPS', 'rpm', 'RPM', 'kWh', 'mAh', 'dBm',
+  'PB', 'TB', 'GB', 'MB', 'KB', 'hr', 'ms', 'μs', 'ns', 'em', 'px', 'pt', 'pc',
+  'ic', 'ch', 'vw', 'vh', 'Hz', 'km', 'cm', 'mm', 'μm', 'nm', 'kg', 'mg', 'μg',
+  'mL', 'ml', '°C', '°F', 'Wh', 'kW', 'mW', 'Ah', 'kV', 'mV', 'mA', 'dB',
+  'B', 's', 'm', 'g', 'L', '℃', '℉',
+].join('|');
+
+/**
+ * 常見中文度量單位與量詞清單（多字詞優先排列以確保完整比對）。
+ */
+const ZH_NUMBER_UNITS = [
+  '位元組',
+  '小時', '分鐘', '毫秒', '微秒', '奈秒', '公里', '公尺', '公分', '公釐', '毫米',
+  '公斤', '公克', '公升', '毫升', '位元', '字元', '像素',
+  '年', '月', '週', '日', '天', '秒', '個', '筆', '項', '頁', '元', '倍',
+  '萬', '億', '兆', '種', '次', '位', '名', '台', '臺', '張', '篇', '段',
+  '行', '列', '欄', '字', '組', '套', '件', '款', '點', '處', '層', '折',
+  '歲', '度',
+].join('|');
+
+/**
+ * 數值與單位不換行空格比對樣式。
+ *
+ * 優先完整匹配並跳過純文字中之 URL 片段；數值左側阻擋英數、斜線、底線、連字號與點號等前綴，
+ * 避免誤傷型號代碼（如 MP3 個別音軌、UTF-8 個字元）與版號（如 1.3.8 項）；
+ * 中間僅比對單一普通半形空格（\x20），絕不吞併換行或連續對齊空白。
+ */
+const NUMBER_UNIT_NBSP_REGEX = new RegExp(
+  `(?:https?:\\/\\/|ftp:\\/\\/|www\\.)\\S+|(?<![A-Za-z0-9/_#@.=+-])([+-]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:[~～\\-–—](?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)?) ((?:${EN_NUMBER_UNITS})(?![A-Za-z0-9_])|(?:${ZH_NUMBER_UNITS}))`,
+  'g'
+);
+
+/**
+ * 將純文字片段中「數值 + 單一半形空格 + 常見單位」之間的一般空格替換為不換行空格（\u00A0）。
+ *
+ * @param text 欲處理之純文字節點內容
+ * @returns 替換完成之純文字字串
+ */
+function bindNumberUnitNbsp(text: string): string {
+  return text.replace(NUMBER_UNIT_NBSP_REGEX, (match, num?: string, unit?: string) => {
+    if (!num || !unit) {
+      return match;
+    }
+    return `${num}\u00A0${unit}`;
+  });
+}
+
+/**
+ * 自行開發之數值與單位不換行排版外掛（零外部相依）。
+ *
+ * 掛載於 Core 規則之 `inline` 階段後方，僅掃描 `inline` Token 內的純 `text` 子節點，
+ * 嚴格跳過 `code_inline`、`math_inline`、`html_inline`、`fence`、連結 `href`、自動連結與
+ * 原始行內 HTML `<code>` / `<kbd>` / `<samp>` / `<pre>` 區段。
+ *
+ * @param md MarkdownIt 解析器實例
+ */
+function typographyPlugin(md: MarkdownItType): void {
+  md.core.ruler.after('inline', 'typography_nbsp', (state: StateCore) => {
+    for (const token of state.tokens) {
+      if (token.type !== 'inline' || !token.children) {
+        continue;
+      }
+
+      let rawCodeDepth = 0;
+      let autoLinkDepth = 0;
+      const linkStack: boolean[] = [];
+
+      for (const child of token.children) {
+        if (child.type === 'html_inline') {
+          if (/^<(?:code|kbd|samp|pre)\b(?![^>]*\/>)/i.test(child.content)) {
+            rawCodeDepth++;
+          } else if (/^<\/(?:code|kbd|samp|pre)\s*>/i.test(child.content)) {
+            rawCodeDepth = Math.max(0, rawCodeDepth - 1);
+          }
+          continue;
+        }
+
+        if (child.type === 'link_open') {
+          const isAutoLink = child.markup === 'autolink' || child.markup === 'linkify' || child.info === 'auto';
+          linkStack.push(isAutoLink);
+          if (isAutoLink) {
+            autoLinkDepth++;
+          }
+          continue;
+        }
+
+        if (child.type === 'link_close') {
+          if (linkStack.pop()) {
+            autoLinkDepth = Math.max(0, autoLinkDepth - 1);
+          }
+          continue;
+        }
+
+        if (child.type === 'text' && rawCodeDepth === 0 && autoLinkDepth === 0) {
+          child.content = bindNumberUnitNbsp(child.content);
+        }
+      }
+    }
+    return true;
+  });
+}
+
+/**
  * 初始化 markdown-it 解析器實例。
  *
  * 設定 GFM 自動連結、排版符號取代、軟換行支援，
@@ -482,10 +591,11 @@ md.renderer.rules.table_close = function () {
   return '</table></div>\n';
 };
 
-// 載入自行開發之 GFM Alerts、Tasklist 與 LaTeX 數學公式 AST 外掛
+// 載入自行開發之 GFM Alerts、Tasklist、LaTeX 數學公式與數值單位不換行排版 AST 外掛
 md.use(gfmAlertsPlugin);
 md.use(gfmTasklistsPlugin);
 md.use(mathPlugin);
+md.use(typographyPlugin);
 
 /**
  * 取得 DOMPurify 消毒器實例，相容於瀏覽器原生環境與 Node/JSDOM 單元測試環境。

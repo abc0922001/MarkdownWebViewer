@@ -56,12 +56,18 @@ export function exportHtml(
       --table-row-stripe: ${isLight ? 'rgba(0, 0, 0, 0.02)' : 'rgba(255, 255, 255, 0.025)'};
       --table-row-hover: ${isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.045)'};
     }
+    @property --prose-measure {
+      syntax: '<length>';
+      inherits: true;
+      initial-value: 580px;
+    }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background-color: var(--bg-app);
       color: var(--text-primary);
       font-family: var(--font-sans);
       font-size: 15px;
+      font-weight: ${isLight ? '400' : '380'};
       line-height: 1.75;
       padding: 36px 40px;
       display: flex;
@@ -71,8 +77,32 @@ export function exportHtml(
       body { padding: 20px 16px; }
     }
     .markdown-container {
+      --prose-measure: 40ic;
+      --breakout-measure: 960px;
       inline-size: 100%;
       max-inline-size: 100%;
+      text-autospace: normal;
+      text-spacing-trim: normal;
+    }
+    .markdown-container :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper),
+    .markdown-container :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper) * {
+      text-autospace: no-autospace;
+      text-spacing-trim: space-all;
+    }
+    .markdown-container :is(pre, code:not(pre code), kbd, samp) {
+      font-weight: 400;
+    }
+    .markdown-container img {
+      max-inline-size: 100%;
+      height: auto;
+    }
+    .markdown-container > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, .markdown-alert) {
+      max-inline-size: min(100%, var(--prose-measure, 40ic));
+      margin-inline: auto;
+    }
+    .markdown-container > :is(.table-wrapper, table:not(.table-wrapper > table), pre, .mermaid-wrapper, .katex-display-wrapper) {
+      max-inline-size: min(100%, var(--breakout-measure, 960px));
+      margin-inline: auto;
     }
     h1, h2, h3, h4, h5, h6 {
       margin-top: 1.75em;
@@ -81,30 +111,33 @@ export function exportHtml(
       line-height: 1.35;
       color: var(--text-primary);
       letter-spacing: -0.02em;
+      text-wrap: balance;
     }
     h1 { font-size: 2em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border-subtle); }
-    h2 { font-size: 1.5em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border-subtle); }
-    h3 { font-size: 1.25em; }
-    p { margin-bottom: 1em; }
+    h2 { font-size: 1.5em; margin-top: 2.2em; margin-bottom: 0.5em; }
+    h3 { font-size: 1.25em; margin-top: 1.8em; margin-bottom: 0.4em; }
+    h4 { font-size: 1.08em; margin-top: 1.5em; margin-bottom: 0.35em; }
+    p { margin-bottom: 1em; text-wrap: pretty; }
     ul, ol { margin-bottom: 1em; padding-left: 1.75em; }
-    li { margin-top: 0.35em; margin-bottom: 0.35em; }
+    li { margin-top: 0.35em; margin-bottom: 0.35em; text-wrap: pretty; }
     blockquote {
-      margin: 1.25em 0;
+      margin-block: 1.25em;
       padding: 0.6em 1.2em;
       color: var(--text-secondary);
       background: var(--bg-surface);
       border-left: 3px solid var(--accent-primary);
       border-radius: 0 6px 6px 0;
+      text-wrap: pretty;
     }
     a { color: var(--accent-hover); text-decoration-line: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
     a:hover { text-decoration-color: var(--accent-hover); }
-    hr { height: 1px; margin: 2em 0; background: var(--border-subtle); border: 0; }
+    hr { height: 1px; margin-block: 2em; background: var(--border-subtle); border: 0; }
     .table-wrapper {
       inline-size: 100%;
       max-inline-size: 100%;
       overflow-x: auto;
       overscroll-behavior-x: contain;
-      margin: 1.5em 0;
+      margin-block: 1.5em;
       background-color: var(--table-bg);
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
@@ -121,7 +154,7 @@ export function exportHtml(
       background-color: var(--table-bg);
     }
     table:not(.table-wrapper > table) {
-      margin: 1.5em 0;
+      margin-block: 1.5em;
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
       overflow: hidden;
@@ -165,7 +198,7 @@ export function exportHtml(
       color: ${isLight ? '#1F2328' : '#E2E8F0'};
     }
     pre {
-      margin: 1.4em 0;
+      margin-block: 1.4em;
       padding: 14px 18px;
       overflow-x: auto;
       font-family: var(--font-mono);
@@ -194,7 +227,7 @@ export function exportHtml(
     .hljs-symbol, .hljs-bullet { color: #EBCB8B; }
     `}
     .mermaid-wrapper {
-      margin: 1.75em 0;
+      margin-block: 1.75em;
       padding: 24px;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
@@ -206,7 +239,7 @@ export function exportHtml(
     .mermaid-wrapper .mermaid-diagram { width: 100%; }
     .mermaid-wrapper svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
     .katex-display-wrapper {
-      margin: 1.5em 0;
+      margin-block: 1.5em;
       padding: 16px 20px;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
@@ -218,7 +251,7 @@ export function exportHtml(
     .katex-display-wrapper .katex-display { margin: 0; text-align: center; }
     .katex .katex-mathml { clip: rect(1px, 1px, 1px, 1px) !important; clip-path: inset(50%) !important; height: 1px !important; overflow: hidden !important; position: absolute !important; padding: 0 !important; width: 1px !important; white-space: nowrap !important; }
     .markdown-alert {
-      margin: 1.25em 0;
+      margin-block: 1.25em;
       padding: 12px 16px;
       border-left: 4px solid var(--border-medium);
       background: var(--bg-surface);

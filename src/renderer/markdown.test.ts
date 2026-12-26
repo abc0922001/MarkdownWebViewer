@@ -344,4 +344,133 @@ describe('Markdown Renderer (GFM & Alerts & Tasklists)', () => {
       expect(cells[2].getAttribute('style')).toContain('text-align:right');
     });
   });
+
+  describe('數值與單位不換行排版外掛 (typographyPlugin)', () => {
+    it('應將常見英文與符號單位前之單一半形空格替換為不換行空格 (U+00A0)', () => {
+      const md =
+        '規格為 128 GB、512 KB、64 B，延遲 120 ms、0.5 s、15 min、2 hr，字級 14.5 px、1.25 rem、40 ic，頻率 2.4 GHz、60 Hz，溫度 -20 °C、98.6 °F。';
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const text = doc.querySelector('p')?.textContent || '';
+
+      const expected = [
+        '128\u00A0GB',
+        '512\u00A0KB',
+        '64\u00A0B',
+        '120\u00A0ms',
+        '0.5\u00A0s',
+        '15\u00A0min',
+        '2\u00A0hr',
+        '14.5\u00A0px',
+        '1.25\u00A0rem',
+        '40\u00A0ic',
+        '2.4\u00A0GHz',
+        '60\u00A0Hz',
+        '-20\u00A0°C',
+        '98.6\u00A0°F',
+      ];
+      for (const token of expected) {
+        expect(text).toContain(token);
+      }
+    });
+
+    it('應將中文單位、千分位與範圍數值前之單一半形空格替換為不換行空格 (U+00A0)', () => {
+      const md =
+        '用餐 110 分鐘、2 小時 30 秒，日期 2026 年 12 月 26 日，需 3-5 天，共 1,024 個、500 筆、12 項、30 頁、1,000 元、3.5 倍、10 萬、100 億。';
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const text = doc.querySelector('p')?.textContent || '';
+
+      const expected = [
+        '110\u00A0分鐘',
+        '2\u00A0小時',
+        '30\u00A0秒',
+        '2026\u00A0年',
+        '12\u00A0月',
+        '26\u00A0日',
+        '3-5\u00A0天',
+        '1,024\u00A0個',
+        '500\u00A0筆',
+        '12\u00A0項',
+        '30\u00A0頁',
+        '1,000\u00A0元',
+        '3.5\u00A0倍',
+        '10\u00A0萬',
+        '100\u00A0億',
+      ];
+      for (const token of expected) {
+        expect(text).toContain(token);
+      }
+    });
+
+    it('應嚴格保護行內程式碼、程式碼區塊、LaTeX 公式與原始行內 HTML 標籤內部不被更動', () => {
+      const md = [
+        '行內 `128 GB`、公式 $128 GB$、反引號公式 $`128 GB`$、原始 HTML <code>128 GB</code> 與 <kbd>15 ms</kbd>。',
+        '',
+        '```ts',
+        'const size = "128 GB";',
+        '```',
+        '',
+        '$$128 GB$$',
+        '',
+        '```math',
+        '128 GB',
+        '```',
+      ].join('\n');
+
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      const codes = Array.from(doc.querySelectorAll('code'));
+      expect(codes[0]?.textContent).toBe('128 GB');
+      expect(codes[0]?.textContent).not.toContain('\u00A0');
+      expect(codes[1]?.textContent).toBe('128 GB');
+      expect(codes[1]?.textContent).not.toContain('\u00A0');
+      expect(doc.querySelector('kbd')?.textContent).toBe('15 ms');
+      expect(doc.querySelector('kbd')?.textContent).not.toContain('\u00A0');
+      expect(doc.querySelector('pre code')?.textContent).toContain('const size = "128 GB";');
+      expect(doc.querySelector('pre code')?.textContent).not.toContain('\u00A0');
+
+      const inlineMath = Array.from(doc.querySelectorAll('.katex-math'));
+      expect(inlineMath.length).toBe(2);
+      for (const node of inlineMath) {
+        expect(decodeURIComponent(node.getAttribute('data-math') || '')).toBe('128 GB');
+        expect(node.textContent).toBe('128 GB');
+        expect(node.textContent).not.toContain('\u00A0');
+      }
+
+      const blockMath = Array.from(doc.querySelectorAll('.katex-math-block'));
+      expect(blockMath.length).toBe(2);
+      for (const node of blockMath) {
+        expect(decodeURIComponent(node.getAttribute('data-math') || '')).toBe('128 GB');
+        expect(node.textContent).toBe('128 GB');
+        expect(node.textContent).not.toContain('\u00A0');
+      }
+    });
+
+    it('應保留連結 href 與自動連結原狀，並防禦網址、型號代碼、版號與英文介系詞誤判', () => {
+      const md =
+        '前往 [購買 128 GB 方案](https://example.com/plan?size=128%20GB)，或 <https://example.com/2026>，裸網址 https://example.com/2026 年報告；型號 MP3 個別音軌、UTF-8 個字元、版號 1.3.8 項與 Top 10 in Taiwan。';
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const p = doc.querySelector('p');
+      const links = Array.from(doc.querySelectorAll('a'));
+
+      expect(links[0]?.getAttribute('href')).toBe('https://example.com/plan?size=128%20GB');
+      expect(links[0]?.textContent).toBe('購買 128\u00A0GB 方案');
+      expect(links[1]?.getAttribute('href')).toBe('https://example.com/2026');
+      expect(links[1]?.textContent).toBe('https://example.com/2026');
+
+      const text = p?.textContent || '';
+      expect(text).toContain('https://example.com/2026 年報告');
+      expect(text).toContain('MP3 個別音軌');
+      expect(text).toContain('UTF-8 個字元');
+      expect(text).toContain('1.3.8 項');
+      expect(text).toContain('Top 10 in Taiwan');
+      expect(text).not.toContain('2026\u00A0年報告');
+      expect(text).not.toContain('MP3\u00A0個');
+      expect(text).not.toContain('8\u00A0個字元');
+      expect(text).not.toContain('1.3.8\u00A0項');
+    });
+  });
 });

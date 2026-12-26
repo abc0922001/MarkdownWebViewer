@@ -1,5 +1,12 @@
 /* Markdown Preview & Typography Styles */
 
+/* 註冊可繼承之長度型態自訂屬性，使標題與內文共用以正文字號計算之 40ic 版心寬度 */
+@property --prose-measure {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 580px;
+}
+
 .preview-scroll-container {
   flex: 1;
   height: calc(100% - var(--pane-header-height));
@@ -11,15 +18,54 @@
 }
 
 .markdown-body {
+  --prose-measure: 40ic;
+  --breakout-measure: 960px;
   inline-size: 100%;
   max-inline-size: 100%;
   margin: 0 auto;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 14.5px;
+  font-weight: 400;
   line-height: 1.75;
+  text-autospace: normal;
+  text-spacing-trim: normal;
   word-wrap: break-word;
   overflow-wrap: break-word;
+}
+
+/* 深色模式下黑底白字具視覺溢光效應，利用可變字體微調至 380 以平衡筆畫灰度 */
+html.dark .markdown-body {
+  font-weight: 380;
+}
+
+/* 程式碼、鍵盤輸入、數學公式與圖表停用自動留白與標點擠壓，確保對齊與排版精準 */
+.markdown-body :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper),
+.markdown-body :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper) * {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
+.markdown-body :is(pre, code:not(pre code), kbd, samp) {
+  font-weight: 400;
+}
+
+.markdown-body img {
+  max-inline-size: 100%;
+  height: auto;
+}
+
+/* 預設自適應閱讀模式：純文字區塊限制 40ic 版心並水平置中，寬型圖表與表格破格延展至 960px */
+.preview-scroll-container:not([data-reading-mode="tablet"]):not([data-reading-mode="mobile"])
+  .markdown-body > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, .markdown-alert, .empty-placeholder) {
+  max-inline-size: min(100%, var(--prose-measure, 40ic));
+  margin-inline: auto;
+}
+
+.preview-scroll-container:not([data-reading-mode="tablet"]):not([data-reading-mode="mobile"])
+  .markdown-body > :is(.table-wrapper, table:not(.table-wrapper > table), pre, .mermaid-wrapper, .katex-display-wrapper) {
+  max-inline-size: min(100%, var(--breakout-measure, 960px));
+  margin-inline: auto;
 }
 
 /* Headings */
@@ -46,12 +92,21 @@
 
 .markdown-body h2 {
   font-size: 1.5em;
-  padding-bottom: 0.25em;
-  border-bottom: 1px solid var(--border-subtle);
+  margin-top: 2.2em;
+  margin-bottom: 0.5em;
 }
 
-.markdown-body h3 { font-size: 1.25em; }
-.markdown-body h4 { font-size: 1.08em; }
+.markdown-body h3 {
+  font-size: 1.25em;
+  margin-top: 1.8em;
+  margin-bottom: 0.4em;
+}
+
+.markdown-body h4 {
+  font-size: 1.08em;
+  margin-top: 1.5em;
+  margin-bottom: 0.35em;
+}
 .markdown-body h5 { font-size: 0.95em; }
 .markdown-body h6 { font-size: 0.85em; color: var(--text-secondary); }
 
@@ -77,6 +132,7 @@
 .markdown-body li {
   margin-top: 0.35em;
   margin-bottom: 0.35em;
+  text-wrap: pretty;
 }
 
 .markdown-body li > p {
@@ -96,7 +152,7 @@
 
 /* Blockquotes */
 .markdown-body blockquote {
-  margin: 1.25em 0;
+  margin-block: 1.25em;
   padding: 0.6em 1.2em;
   color: var(--text-secondary);
   background: var(--bg-surface);
@@ -127,7 +183,7 @@
 .markdown-body hr {
   height: 1px;
   padding: 0;
-  margin: 2em 0;
+  margin-block: 2em;
   background-color: var(--border-subtle);
   border: 0;
 }
@@ -138,7 +194,7 @@
   max-inline-size: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  margin: 1.5em 0;
+  margin-block: 1.5em;
   background-color: var(--table-bg);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -162,7 +218,7 @@
 
 /* 相容未包裹於 .table-wrapper 之手寫原始 HTML <table> */
 .markdown-body table:not(.table-wrapper > table) {
-  margin: 1.5em 0;
+  margin-block: 1.5em;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -233,7 +289,7 @@
 
 /* Code Blocks & Highlight.js */
 .markdown-body pre {
-  margin: 1.4em 0;
+  margin-block: 1.4em;
   padding: 14px 18px;
   overflow-x: auto;
   font-family: var(--font-mono);
@@ -279,7 +335,7 @@ html.light .markdown-body code:not(pre code) {
 
 /* Mermaid Diagrams Container */
 .mermaid-wrapper {
-  margin: 1.75em 0;
+  margin-block: 1.75em;
   padding: 24px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -325,7 +381,7 @@ html.light .markdown-body code:not(pre code) {
 
 /* KaTeX LaTeX Math Container & Typography */
 .katex-display-wrapper {
-  margin: 1.5em 0;
+  margin-block: 1.5em;
   padding: 16px 20px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -381,7 +437,7 @@ html.light .markdown-body code:not(pre code) {
 
 /* Callout Alerts (GitHub / Markdown Style) */
 .markdown-alert {
-  margin: 1.25em 0;
+  margin-block: 1.25em;
   padding: 12px 16px;
   border-left: 4px solid var(--border-medium);
   background: var(--bg-surface);
@@ -468,7 +524,7 @@ html.light .markdown-body code:not(pre code) {
 
   .mermaid-wrapper {
     padding: 12px;
-    margin: 1.25em 0;
+    margin-block: 1.25em;
   }
 }
 
