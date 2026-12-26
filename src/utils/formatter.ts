@@ -503,94 +503,176 @@ export function fixInlinedLists(text: string): string {
 }
 
 /**
- * 修正因自 LLM（如 Gemini）複製而遺失之巢狀子清單縮排 (Issue #17)。
+ * 解析後之 Markdown 清單行結構資訊介面。
+ */
+interface ParsedListLine {
+  /** 前導空白縮排欄寬（Tab 以 4 格計） */
+  indent: number;
+  /** 若為有序清單則為其整數序號，無序清單為 null */
+  orderNumber: number | null;
+  /** 此行若作為父清單項，子清單依 CommonMark §5.2 所需之最小縮排空格數 */
+  requiredChildIndent: number;
+  /** 是否具備父清單特徵（冒號結尾或整行純粗體標題） */
+  isParentCandidate: boolean;
+}
+
+/**
+ * 作用中之巢狀父清單群組狀態介面。
+ */
+interface ActiveParentGroup {
+  /** 子項目應對齊之最小縮排空格數 */
+  childIndent: number;
+  /** 父項目若為有序清單，記錄其數字序號；無序清單為 null */
+  parentOrderNumber: number | null;
+  /** 目前群組已收納之子清單類型（尚未收納時為 null） */
+  childListKind: 'unordered' | 'ordered' | null;
+}
+
+/**
+ * 解析單行文字是否為 Markdown 清單項目，並依 CommonMark §5.2 計算其子清單最小縮排欄寬。
  *
- * 支援以下兩種常見之父清單項目特徵推導，自動為下方未縮排之子項目補齊 2 格半形空格縮排（'  '）：
- * 1. 冒號結尾父項：清單項以半形或全形冒號（: 或 ：）結尾且外側無後續內文。
- * 2. 純粗體標題父項：清單項除標記外整行皆為純粗體（`* **標題**`），且下方緊鄰非純粗體之詳細內容項目。
+ * 計算規則：
+ * - 先排除水平分隔線（如 `* * *`、`- - -`、`___`），避免誤判為清單項目。
+ * - 無序清單（`* `、`- `、`+ `）：`marker.length(1) + postSpaces(1) = 2`。
+ * - 單數有序清單（`1. ` ~ `9. `、`1) ` ~ `9) `）：`marker.length(2) + postSpaces(1) = 3`。
+ * - 雙位數有序清單（`10. ` ~ `99. `）：`marker.length(3) + postSpaces(1) = 4`。
+ * - 標記後空白欄寬超過 4 格或內容為空時，依 CommonMark §5.2 取 1 格計。
+ *
+ * @param line 待解析之單行文字
+ * @returns 清單行結構資訊；若非清單行則回傳 null
+ */
+function parseListLine(line: string): ParsedListLine | null {
+  // 排除 CommonMark §4.1 水平分隔線，避免 `* * *` 或 `- - -` 被誤判為無序清單
+  if (/^[ \t]*(?:(\*[ \t]*){3,}|(-[ \t]*){3,}|(_[ \t]*){3,})$/.test(line)) {
+    return null;
+  }
+
+  const match = line.match(/^([ \t]*)([*+-]|\d+[.)])([ \t]+)(.*)$/);
+  if (!match) return null;
+
+  const indent = match[1].replace(/\t/g, '    ').length;
+  const marker = match[2];
+  const postWs = match[3];
+  const content = match[4];
+
+  const orderMatch = marker.match(/^(\d+)[.)]$/);
+  const orderNumber = orderMatch ? parseInt(orderMatch[1], 10) : null;
+
+  const postSpaceCols = postWs.replace(/\t/g, '    ').length;
+  const trimmedContent = content.trim();
+  const effectivePostSpaces = trimmedContent.length === 0 || postSpaceCols > 4 ? 1 : postSpaceCols;
+  const requiredChildIndent = indent + marker.length + effectivePostSpaces;
+
+  const endsWithColon = trimmedContent.length > 0 && /[:：]$/.test(trimmedContent);
+  const maskedContent = trimmedContent.replace(/(`+)([^\r\n]*?)\1/g, (m) => 'a'.repeat(m.length));
+  const isPureBold =
+    maskedContent.startsWith('**') &&
+    maskedContent.endsWith('**') &&
+    maskedContent.length > 4 &&
+    maskedContent.slice(2, -2).trim().length > 0 &&
+    maskedContent.slice(2, -2).indexOf('**') === -1;
+
+  return {
+    indent,
+    orderNumber,
+    requiredChildIndent,
+    isParentCandidate: endsWithColon || isPureBold,
+  };
+}
+
+/**
+ * 修正因自 LLM（如 Gemini）複製而遺失或不足之巢狀子清單縮排 (Issue #17)。
+ *
+ * 支援以下兩種常見之父清單項目特徵推導，並依 CommonMark §5.2 父項標記寬度動態計算子清單最小縮排空格數：
+ * - 無序父項（`* `、`- `、`+ `）：補齊 2 格半形空格（`'  '`）。
+ * - 單數有序父項（`1. ` ~ `9. `、`1) ` ~ `9) `）：補齊 3 格半形空格（`'   '`）。
+ * - 雙位數有序父項（`10. ` ~ `99. `）：補齊 4 格半形空格（`'    '`）。
+ *
+ * 支援的父項目特徵：
+ * 1. 冒號結尾父項：清單項以半形或全形冒號（`:` 或 `：`）結尾且外側無後續內文。
+ * 2. 純粗體標題父項：清單項除標記外整行皆為純粗體（`* **標題**` 或 `1. **標題**`），且下方緊鄰非純粗體之詳細內容項目。
  *
  * 具備以下防護機制：
  * 1. 連續子項目群組維護：不因子項目本身以句號（。）結尾而提前中斷群組。
  * 2. 遇新父項目重置：若當前行亦為父項目（冒號結尾或整行純粗體），維持同級第一層，不被誤縮排。
- * 3. 平行純粗體清單防護：連續出現之純粗體清單項（如 `* **蘋果**\n* **香蕉**`）視為平行同級項目，不觸發縮排。
- * 4. Lazy Continuation 保護：非清單行（包括普通文字延續行、空行、標題）立即退出群組。
- * 5. 表格與程式碼隔離：遮罩程式碼區塊，遇表格行自動略過。
- * 6. 嚴格冪等守衛：已有 2 格以上縮排（^\s{2,}）者直接跳過，重複執行保證無多餘縮排。
+ * 3. 外層有序清單同級續號防護：無空行間隔時，有序父項下方若子清單已為無序項目或出現非 `1` 起始之有序標記，視為回到外層 `<ol>` 同級項目而不誤縮排。
+ * 4. 平行純粗體清單防護：連續出現之純粗體清單項（如 `* **蘋果**\n* **香蕉**`）視為平行同級項目，不觸發縮排。
+ * 5. Lazy Continuation 與分隔線保護：非清單行（普通文字延續行、空行、標題、水平分隔線）立即退出群組。
+ * 6. 表格與程式碼隔離：遮罩多行反引號與波浪號圍欄程式碼區塊，遇表格行自動略過。
+ * 7. 嚴格冪等與縮排不足補正：已達 `>= childIndent` 者直接跳過並保留既有深層巢狀結構；若縮排小於父項所需寬度（如 `1.` 下僅有 2 格），則正規化補正至 `childIndent`。
  *
  * @param text 已正規化換行之 Markdown 文字
  * @returns 包含修正後文字與變更狀態之物件
  */
 export function fixOrphanedNestedIndentation(text: string): { result: string; changed: boolean } {
-  // 保護多行程式碼區塊，避免修改程式碼中的冒號與縮排
+  // 保護多行圍欄程式碼區塊（```...``` 或 ~~~...~~~），避免修改程式碼中的冒號與縮排
   const codeBlocks: string[] = [];
-  const textWithoutCode = text.replace(/```[\s\S]*?```/g, (match) => {
+  const textWithoutCode = text.replace(/(`{3,}|~{3,})[\s\S]*?\1/g, (match) => {
     codeBlocks.push(match);
     return `\x00CODEBLOCK_${codeBlocks.length - 1}\x00`;
   });
 
   const lines = textWithoutCode.split('\n');
   let changed = false;
-  let inNestedGroup = false;
+  let group: ActiveParentGroup | null = null;
 
-  for (let i = 1; i < lines.length; i++) {
-    const prev = lines[i - 1];
+  for (let i = 0; i < lines.length; i++) {
     const curr = lines[i];
 
     // 排除表格行（若目前行包含管線且符合表格特徵，不進行清單縮排推導）
     if (curr.includes('|') && isPotentialTableRow(curr)) {
-      inNestedGroup = false;
+      group = null;
       continue;
     }
 
-    // 1. 檢查目前行是否為 Markdown 清單項目（無序或有序）
-    const currListMatch = curr.match(/^(\s*)([*+-]|\d+\.)\s+/);
-    if (!currListMatch) {
-      // 非清單行（包括普通文字、Lazy Continuation 段落行、空行、標題等）立即中斷子清單群組
-      inNestedGroup = false;
+    // 1. 解析目前行是否為合法之 Markdown 清單項目（無序或有序，已排除水平分隔線）
+    const item = parseListLine(curr);
+    if (!item) {
+      // 非清單行（包括普通文字、Lazy Continuation 段落行、空行、標題、水平分隔線等）立即中斷子清單群組
+      group = null;
       continue;
     }
 
-    // 2. 冪等性守衛：若目前行已有 2 格以上縮排，表示已經是子清單，直接跳過並維持群組狀態
-    const existingIndent = currListMatch[1].length;
-    if (existingIndent >= 2) {
+    // 2. 冪等性與既有深層巢狀守衛：縮排已滿足當前父項所需寬度時直接跳過並記錄子清單類型
+    if (group !== null && item.indent >= group.childIndent) {
+      group.childListKind ??= item.orderNumber !== null ? 'ordered' : 'unordered';
       continue;
     }
 
-    // 3. 檢查前一行與當前行之父項目特徵：
-    // (a) 特徵 1：以半形冒號 (:) 或全形冒號 (：) 結尾之清單行
-    // (b) 特徵 2：整行純粗體之標題清單項目（如 `* **F.Bautista：控球拉上 160 產生立竿見影的「排毒效應」**`，外側無其他內文）
-    const isPureBoldListItem = (line: string): boolean => {
-      const match = line.match(/^\s*([*+-]|\d+\.)\s+(.+)$/);
-      if (!match) return false;
-      const content = match[2].trim();
-      return (
-        content.startsWith('**') &&
-        content.endsWith('**') &&
-        content.length > 4 &&
-        content.slice(2, -2).indexOf('**') === -1
-      );
-    };
-
-    const prevIsListItem = /^(\s*)([*+-]|\d+\.)\s+/.test(prev);
-    const prevEndsWithColon = prevIsListItem && /[:：]\s*$/.test(prev);
-    const prevIsPureBoldTitle = prevIsListItem && isPureBoldListItem(prev);
-
-    const currEndsWithColon = /[:：]\s*$/.test(curr);
-    const currIsPureBoldTitle = isPureBoldListItem(curr);
-
-    // 若當前行本身為父項目（以冒號結尾或整行純粗體標題），代表前一巢狀群組在此結束，當前行作為同級父項不縮排
-    if (currEndsWithColon || currIsPureBoldTitle) {
-      inNestedGroup = false;
+    // 無作用中之觸發型父項時，既有縮排 >= 2 格之子清單直接略過
+    if (group === null && item.indent >= 2) {
       continue;
     }
 
-    // 4. 群組觸發判定：前行為父項目（冒號結尾或純粗體標題），或目前處於連續子項目群組中
-    if (prevEndsWithColon || prevIsPureBoldTitle || inNestedGroup) {
-      lines[i] = '  ' + curr;
-      inNestedGroup = true;
+    // 3. 頂層清單項目同級切換判定
+    if (item.indent === 0) {
+      // 若為冒號結尾或整行純粗體標題，作為新頂層父項目開啟群組
+      if (item.isParentCandidate) {
+        group = {
+          childIndent: item.requiredChildIndent,
+          parentOrderNumber: item.orderNumber,
+          childListKind: null,
+        };
+        continue;
+      }
+
+      // 外層有序清單同級續號防護：子清單已為無序項目或尚無子項且序號不為 1 時，視為回到外層 <ol>
+      const isReturningToOuterOrderedList =
+        group !== null &&
+        group.parentOrderNumber !== null &&
+        item.orderNumber !== null &&
+        (group.childListKind === 'unordered' || (group.childListKind === null && item.orderNumber !== 1));
+      if (isReturningToOuterOrderedList) {
+        group = null;
+        continue;
+      }
+    }
+
+    // 4. 若處於作用中之父項目群組且縮排小於 CommonMark §5.2 所需最小寬度，正規化補齊縮排
+    if (group !== null && item.indent < group.childIndent) {
+      lines[i] = ' '.repeat(group.childIndent) + curr.trimStart();
+      group.childListKind ??= item.orderNumber !== null ? 'ordered' : 'unordered';
       changed = true;
-    } else {
-      inNestedGroup = false;
     }
   }
 

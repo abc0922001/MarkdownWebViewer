@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { renderMarkdownToHtml } from '../renderer/markdown';
 import { SAMPLE_MARKDOWN } from './sample';
 import {
   fixMarkdownFormatting,
@@ -190,6 +191,173 @@ describe('Markdown Formatter 智慧修復引擎', () => {
       const { result, changed } = fixOrphanedNestedIndentation(input);
       expect(changed).toBe(false);
       expect(result).toBe(input);
+    });
+
+    it('應依 CommonMark §5.2 修復有序父項目之子清單為 3 格縮排並正確渲染巢狀 HTML（使用者回報逐字稿）', () => {
+      const rawInput = `### 二、必吃亮點與取餐動線建議
+
+因晚餐時間較午餐短（110 分鐘），建議入場後直接鎖定高單價與在地特色區（菜色依季節微調，以現場為準）：
+
+1. **冷盤海鮮區（先攻開胃）**
+* 官方主打**招牌活力蝦**，另有當季螃蟹、生魚片、炙燒鮪魚等冷食海鮮。
+
+
+2. **現煎鐵板與熱食區（主力回本）**
+* **鐵板現煎區**：現煎美國肋眼牛排、羔羊排、海鮮等，熟度可依喜好客製。
+* **主廚推薦熟食**：干邑丹麥豬里肌、爐烤德國鹹豬腳、老爺特製牛肉麵。
+
+
+3. **宜蘭在地特色區（別處少見）**
+* 善用蘭陽在地食材，推薦拿**溫泉蔬菜料理**、**櫻桃鴨創意料理**（如握壽司或香醋／紅酒櫻桃鴨）、傳統炸卜肉、一串心（膽肝、鴨賞）與三星蔥料理。
+
+
+4. **甜點與飲品區（留胃收尾）**
+* **甜點**：晚餐限定開放式冷藏櫃的**精品一口蛋糕**，以及評論常點名的隱藏版**溫泉蛋布丁**。
+* **飲品**：必喝**氮氣咖啡**（有老饕分享搭配宜蘭本產蜂蜜風味更佳）與鮮果氣泡水。`;
+
+      expect(rawInput.split('\n').length).toBe(20);
+      expect(rawInput.length).toBe(450);
+
+      const expected = `### 二、必吃亮點與取餐動線建議
+
+因晚餐時間較午餐短（110 分鐘），建議入場後直接鎖定高單價與在地特色區（菜色依季節微調，以現場為準）：
+
+1. **冷盤海鮮區（先攻開胃）**
+   * 官方主打**招牌活力蝦**，另有當季螃蟹、生魚片、炙燒鮪魚等冷食海鮮。
+
+2. **現煎鐵板與熱食區（主力回本）**
+   * **鐵板現煎區**：現煎美國肋眼牛排、羔羊排、海鮮等，熟度可依喜好客製。
+   * **主廚推薦熟食**：干邑丹麥豬里肌、爐烤德國鹹豬腳、老爺特製牛肉麵。
+
+3. **宜蘭在地特色區（別處少見）**
+   * 善用蘭陽在地食材，推薦拿**溫泉蔬菜料理**、**櫻桃鴨創意料理**（如握壽司或香醋／紅酒櫻桃鴨）、傳統炸卜肉、一串心（膽肝、鴨賞）與三星蔥料理。
+
+4. **甜點與飲品區（留胃收尾）**
+   * **甜點**：晚餐限定開放式冷藏櫃的**精品一口蛋糕**，以及評論常點名的隱藏版**溫泉蛋布丁**。
+   * **飲品**：必喝**氮氣咖啡**（有老饕分享搭配宜蘭本產蜂蜜風味更佳）與鮮果氣泡水。`;
+
+      const first = fixMarkdownFormatting(rawInput);
+      expect(first.changed).toBe(true);
+      expect(first.fixesSummary).toEqual(['修復遺失縮排之巢狀子清單', '壓縮過多的連續空白行']);
+      expect(first.formatted).toBe(expected);
+      expect(first.formatted.split('\n').length).toBe(17);
+      expect(first.formatted.length).toBe(465);
+      // 壓縮 3 個多餘空行 (-3) 並為 6 行子項目各補 3 格空格 (+18)，淨增 15 字元
+      expect(first.formatted.length - rawInput.length).toBe(15);
+
+      // 連續 5 次執行驗證嚴格冪等性
+      let current = first.formatted;
+      for (let i = 0; i < 5; i++) {
+        const next = fixMarkdownFormatting(current);
+        expect(next.changed).toBe(false);
+        expect(next.formatted).toBe(expected);
+        current = next.formatted;
+      }
+
+      // 驗證實際渲染結果為單一 <ol>，且 4 個頂層 <li> 各自內嵌 <ul><li>...</li></ul>
+      const html = renderMarkdownToHtml(first.formatted);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const topOls = doc.body.querySelectorAll(':scope > ol');
+      const topUls = doc.body.querySelectorAll(':scope > ul');
+      expect(topOls.length).toBe(1);
+      expect(topUls.length).toBe(0);
+      const topLis = topOls[0].querySelectorAll(':scope > li');
+      expect(topLis.length).toBe(4);
+      const expectedSubCounts = [1, 2, 1, 2];
+      topLis.forEach((li, idx) => {
+        const nestedUls = li.querySelectorAll(':scope > ul');
+        expect(nestedUls.length).toBe(1);
+        expect(nestedUls[0].querySelectorAll(':scope > li').length).toBe(expectedSubCounts[idx]);
+      });
+    });
+
+    it('應將有序父項目下方縮排不足（2 格）之子項目正規化補正為 3 格並維持冪等性', () => {
+      const underIndented = `1. **冷盤海鮮區（先攻開胃）**
+  * 官方主打**招牌活力蝦**。
+2. **現煎鐵板與熱食區（主力回本）**
+  * **鐵板現煎區**：牛排。
+  * **主廚推薦熟食**：牛肉麵。`;
+
+      const { result, changed } = fixOrphanedNestedIndentation(underIndented);
+      expect(changed).toBe(true);
+      expect(result).toBe(`1. **冷盤海鮮區（先攻開胃）**
+   * 官方主打**招牌活力蝦**。
+2. **現煎鐵板與熱食區（主力回本）**
+   * **鐵板現煎區**：牛排。
+   * **主廚推薦熟食**：牛肉麵。`);
+
+      const second = fixOrphanedNestedIndentation(result);
+      expect(second.changed).toBe(false);
+      expect(second.result).toBe(result);
+    });
+
+    it('應依序號位數與括號標記動態補齊對應縮排空格（9.=3 格、10.=4 格、100.=5 格、1)=3 格）', () => {
+      const input = `9. **第九區**
+* 子項九。
+10. **第十區**
+* 子項十。
+100. **第一百區**
+* 子項一百。
+1) **括號序號**
+* 括號子項。`;
+
+      const { result, changed } = fixOrphanedNestedIndentation(input);
+      expect(changed).toBe(true);
+      expect(result).toBe(`9. **第九區**
+   * 子項九。
+10. **第十區**
+    * 子項十。
+100. **第一百區**
+     * 子項一百。
+1) **括號序號**
+   * 括號子項。`);
+
+      const doubleDigitHtml = renderMarkdownToHtml(`10. **第十區**\n    * 子項十。`);
+      const doc = new DOMParser().parseFromString(doubleDigitHtml, 'text/html');
+      expect(doc.body.querySelectorAll(':scope > ol > li > ul > li').length).toBe(1);
+      expect(doc.body.querySelectorAll(':scope > ul').length).toBe(0);
+    });
+
+    it('無空行間隔時應正確保護外層有序清單同級續號，同時支援以 1. 起始之有序子清單', () => {
+      const mixedSibling = `1. **第一區**
+* 子項 A
+2. **第二區**：一般說明文字。`;
+      const mixedRes = fixOrphanedNestedIndentation(mixedSibling);
+      expect(mixedRes.changed).toBe(true);
+      expect(mixedRes.result).toBe(`1. **第一區**
+   * 子項 A
+2. **第二區**：一般說明文字。`);
+
+      const orderedSiblings = `1. **第一項**
+2. 第二項一般說明。
+3. 第三項一般說明。`;
+      const siblingsRes = fixOrphanedNestedIndentation(orderedSiblings);
+      expect(siblingsRes.changed).toBe(false);
+      expect(siblingsRes.result).toBe(orderedSiblings);
+
+      const orderedNested = `1. **第一階段**：
+1. 子步驟一。
+2. 子步驟二。`;
+      const nestedRes = fixOrphanedNestedIndentation(orderedNested);
+      expect(nestedRes.changed).toBe(true);
+      expect(nestedRes.result).toBe(`1. **第一階段**：
+   1. 子步驟一。
+   2. 子步驟二。`);
+    });
+
+    it('應無損保留既有三層巢狀清單且不誤縮排水平分隔線 (* * *)', () => {
+      const threeLevels = `1. **第一大項**：
+   * **子分類 A**：
+     * 細項 A-1`;
+      const threeRes = fixOrphanedNestedIndentation(threeLevels);
+      expect(threeRes.changed).toBe(false);
+      expect(threeRes.result).toBe(threeLevels);
+
+      const withHr = `* **父項目**：
+* * *`;
+      const hrRes = fixOrphanedNestedIndentation(withHr);
+      expect(hrRes.changed).toBe(false);
+      expect(hrRes.result).toBe(withHr);
     });
   });
 
