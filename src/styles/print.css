@@ -78,6 +78,14 @@
     break-inside: avoid;
   }
 
+  .markdown-body .table-wrapper {
+    overflow: visible !important;
+    border-color: #CBD5E1 !important;
+    background: #FFFFFF !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
   .markdown-body table {
     border-color: #CBD5E1 !important;
     background: #FFFFFF !important;
@@ -89,6 +97,8 @@
   .markdown-body td {
     border-color: #E2E8F0 !important;
     color: #1E293B !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
   }
 
   .markdown-body th {

@@ -132,6 +132,16 @@ describe('PNG Exporter (png-exporter)', () => {
       expect(css).toContain('clip-path: inset(50%) !important;');
       expect(css).toContain('margin: 0 auto !important;');
     });
+
+    it('應重置 .table-wrapper 外層樣式防止雙重邊框，並於桌面寬版維持表頭單行不折斷', () => {
+      const desktopCss = buildExportSandboxStyles(true, false, false);
+      expect(desktopCss).toContain('.png-export-sandbox .table-wrapper');
+      expect(desktopCss).toContain('border: none !important;');
+      expect(desktopCss).toContain('overflow: visible !important;');
+      expect(desktopCss).toContain('font-variant-numeric: tabular-nums !important;');
+      expect(desktopCss).toContain('white-space: nowrap !important;');
+      expect(desktopCss).toContain('padding: 8px 12px !important;');
+    });
   });
 
   describe('exportPng', () => {

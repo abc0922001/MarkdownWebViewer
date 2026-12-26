@@ -316,4 +316,32 @@ describe('Markdown Renderer (GFM & Alerts & Tasklists)', () => {
       expect(inlineCodes).toContain('200');
     });
   });
+
+  describe('GFM 表格無障礙容器封裝與對齊保留', () => {
+    it('應將 GFM 表格包裹於具備 tabindex、role 與 aria-label 之 .table-wrapper 容器內並保留欄位對齊', () => {
+      const md = [
+        '| 左對齊 | 置中 | 右對齊 |',
+        '| :--- | :---: | ---: |',
+        '| gemini-neon-high | LLM | 91.64 |',
+      ].join('\n');
+
+      const html = renderMarkdownToHtml(md);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      const wrapper = doc.querySelector('.table-wrapper');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper?.getAttribute('tabindex')).toBe('0');
+      expect(wrapper?.getAttribute('role')).toBe('region');
+      expect(wrapper?.getAttribute('aria-label')).toBe('資料表格');
+
+      const table = wrapper?.querySelector('table');
+      expect(table).not.toBeNull();
+
+      const cells = Array.from(table?.querySelectorAll('tbody td') || []);
+      expect(cells.length).toBe(3);
+      expect(cells[0].getAttribute('style')).toContain('text-align:left');
+      expect(cells[1].getAttribute('style')).toContain('text-align:center');
+      expect(cells[2].getAttribute('style')).toContain('text-align:right');
+    });
+  });
 });

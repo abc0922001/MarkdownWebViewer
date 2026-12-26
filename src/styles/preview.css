@@ -6,12 +6,13 @@
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 32px 48px 80px 48px;
+  padding: 32px 40px 80px 40px;
   background-color: var(--bg-app);
 }
 
 .markdown-body {
-  max-width: 860px;
+  inline-size: 100%;
+  max-inline-size: 100%;
   margin: 0 auto;
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -132,36 +133,91 @@
 }
 
 /* Tables */
-.markdown-body table {
-  width: 100%;
-  display: block;
-  max-width: 100%;
+.markdown-body .table-wrapper {
+  inline-size: 100%;
+  max-inline-size: 100%;
   overflow-x: auto;
-  border-collapse: collapse;
+  overscroll-behavior-x: contain;
   margin: 1.5em 0;
-  font-size: 13.5px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-md);
+  background-color: var(--table-bg);
   border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.markdown-body .table-wrapper:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.markdown-body table {
+  display: table;
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--table-bg);
+}
+
+/* 相容未包裹於 .table-wrapper 之手寫原始 HTML <table> */
+.markdown-body table:not(.table-wrapper > table) {
+  margin: 1.5em 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
 .markdown-body th,
 .markdown-body td {
-  padding: 10px 14px;
-  border: 1px solid var(--border-subtle);
+  padding: 8px 12px;
   text-align: left;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  vertical-align: middle;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
-.markdown-body th {
-  background-color: var(--bg-surface-elevated);
+/* 使用 :not(:last-child) 表達分隔線意圖，杜絕與外層 .table-wrapper 產生雙重邊框 */
+.markdown-body :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid var(--border-subtle);
+}
+
+.markdown-body thead th {
+  background-color: var(--table-header-bg);
   color: var(--text-primary);
   font-weight: 600;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--border-medium);
 }
 
-.markdown-body tr:nth-child(even) {
-  background-color: rgba(255, 255, 255, 0.02);
+/* 相容無 <thead> 之手寫 HTML 表格 th */
+.markdown-body :not(thead) > tr > th {
+  background-color: var(--table-header-bg);
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.markdown-body tbody tr:not(:last-child) > :is(td, th),
+.markdown-body table:not(:has(tbody)) tr:not(:last-child) > :is(td, th) {
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.markdown-body tfoot :is(td, th) {
+  border-block-start: 1px solid var(--border-medium);
+}
+
+/* 保護表格內行內程式碼標籤（如 #d4c73639、/35、builtin）維持單行不折斷 */
+.markdown-body :is(th, td) code:not(pre code) {
+  white-space: nowrap;
+}
+
+.markdown-body tbody tr:nth-child(even) {
+  background-color: var(--table-row-stripe);
+}
+
+.markdown-body tbody tr:hover {
+  background-color: var(--table-row-hover);
 }
 
 /* Inline Code */
@@ -449,6 +505,19 @@ html.light .markdown-body code:not(pre code) {
   font-size: 14px !important;
 }
 
+.preview-scroll-container[data-reading-mode="tablet"] .markdown-body .table-wrapper {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+
+.preview-scroll-container[data-reading-mode="tablet"] .markdown-body :is(th, td) code:not(pre code) {
+  white-space: normal !important;
+}
+
 .preview-scroll-container[data-reading-mode="tablet"] .markdown-body table {
   display: table !important;
   width: 100% !important;
@@ -538,6 +607,19 @@ html.light .markdown-body code:not(pre code) {
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body ol {
   padding-left: 1.4em !important;
   box-sizing: border-box !important;
+}
+
+.preview-scroll-container[data-reading-mode="mobile"] .markdown-body .table-wrapper {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+
+.preview-scroll-container[data-reading-mode="mobile"] .markdown-body :is(th, td) code:not(pre code) {
+  white-space: normal !important;
 }
 
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body table {

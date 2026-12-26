@@ -473,6 +473,15 @@ md.renderer.rules.fence = function (tokens, idx, options, env, self) {
   return defaultFenceRenderer(tokens, idx, options, env, self);
 };
 
+// 為 GFM 表格外層包裹無障礙可捲動容器 .table-wrapper，兼顧純正 display: table 欄寬分配、圓角外框與鍵盤水平捲動
+md.renderer.rules.table_open = function () {
+  return '<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格"><table>\n';
+};
+
+md.renderer.rules.table_close = function () {
+  return '</table></div>\n';
+};
+
 // 載入自行開發之 GFM Alerts、Tasklist 與 LaTeX 數學公式 AST 外掛
 md.use(gfmAlertsPlugin);
 md.use(gfmTasklistsPlugin);
@@ -583,6 +592,9 @@ export function renderMarkdownToHtml(markdown: string): string {
       'type',
       'checked',
       'disabled',
+      'tabindex',
+      'role',
+      'aria-label',
       'aria-hidden',
     ],
   });

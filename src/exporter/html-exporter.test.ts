@@ -112,4 +112,25 @@ describe('HTML Exporter (exportHtml)', () => {
     expect(htmlText).toContain('OrderService');
     expect(htmlText).toContain('.mermaid-wrapper .mermaid-diagram { width: 100%; }');
   });
+
+  it('匯出 HTML 應啟用全寬容器、.table-wrapper、tabular-nums 與深淺雙主題表格變數', async () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格"><table><thead><tr><th>排名</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></div>';
+
+    exportHtml(container, '表格淺色', 'light');
+    const lightHtml = await (createdBlob as Blob).text();
+    expect(lightHtml).toContain('max-inline-size: 100%;');
+    expect(lightHtml).toContain('.table-wrapper {');
+    expect(lightHtml).toContain('font-variant-numeric: tabular-nums;');
+    expect(lightHtml).toContain('--table-bg: #FFFFFF;');
+    expect(lightHtml).toContain('--table-header-bg: #F5F6F7;');
+    expect(lightHtml).toContain('--table-row-stripe: rgba(0, 0, 0, 0.02);');
+
+    exportHtml(container, '表格深色', 'dark');
+    const darkHtml = await (createdBlob as Blob).text();
+    expect(darkHtml).toContain('--table-bg: #0F1011;');
+    expect(darkHtml).toContain('--table-header-bg: #141516;');
+    expect(darkHtml).toContain('--table-row-stripe: rgba(255, 255, 255, 0.025);');
+  });
 });

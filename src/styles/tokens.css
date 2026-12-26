@@ -85,6 +85,12 @@
   --ondine-radius: 6px;
   --ondine-stroke: 1.75px;
 
+  /* Table Surface Tokens (DESIGN.md Dark) */
+  --table-bg: #0F1011;                      /* Surface 1 */
+  --table-header-bg: #141516;               /* Surface 2 */
+  --table-row-stripe: rgba(255, 255, 255, 0.025);
+  --table-row-hover: rgba(255, 255, 255, 0.045);
+
   /* Scrollbars (WCAG 1.4.11 >= 3:1 non-text contrast) */
   --scrollbar-thumb: #62666D;
   --scrollbar-thumb-hover: #8A8F98;
@@ -154,6 +160,12 @@ html.light {
   --ondine-font: var(--font-mono);
   --ondine-radius: 6px;
   --ondine-stroke: 1.75px;
+
+  /* Table Surface Tokens (DESIGN.md Light) */
+  --table-bg: #FFFFFF;                      /* Inverse Canvas */
+  --table-header-bg: #F5F6F7;               /* Inverse Surface 1 */
+  --table-row-stripe: rgba(0, 0, 0, 0.02);
+  --table-row-hover: rgba(0, 0, 0, 0.04);
 
   /* Scrollbars (WCAG 1.4.11 >= 3:1 non-text contrast) */
   --scrollbar-thumb: #6B7280;

@@ -151,7 +151,11 @@ MarkdownWebViewer/
 * **`gfmTasklistsPlugin`（自訂待辦核取方塊外掛）**：
   * 將清單項開頭之 `[ ] `、`[x] `、`[X] ` 轉為 `<input class="task-list-item-checkbox" type="checkbox" disabled>`。
 * **DOMPurify 白名單防護**：
-  * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤与 `data-raw`、`data-math`、`data-display`、`data-theme` 等自訂屬性。
+  * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤與 `data-raw`、`data-math`、`data-display`、`data-theme`、`tabindex`、`role`、`aria-label` 等自訂與無障礙屬性。
+* **無障礙 `.table-wrapper` 與全寬表格排版（`markdown.ts`, `tokens.css`, `preview.css`）**：
+  * `md.renderer.rules.table_open` / `table_close` 將 GFM 表格封裝於 `<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格">`，內層維持原生 `display: table; inline-size: 100%` 與 `font-variant-numeric: tabular-nums`。
+  * 預覽區 `.markdown-body` 預設解除 `860px` 上限（改為 `inline-size: 100%; max-inline-size: 100%` 搭配左右 `40px` 內距），移除 `th, td` 上會切碎數字與短詞的 `overflow-wrap: anywhere`；表頭 `th` 與表格內行內 `code` 維持 `white-space: nowrap`，空間不足時於 `.table-wrapper` 啟用水平捲動與 `overscroll-behavior-x: contain`。
+  * 深淺雙主題表格色彩統一由 `tokens.css` 的 `--table-bg`、`--table-header-bg`、`--table-row-stripe`、`--table-row-hover` 驅動，並同步對齊 `html-exporter.ts`、`png-exporter.ts`（桌面寬版重置 `.table-wrapper` 防雙重邊框，`tablet`/`mobile` 維持防截斷換行）與 `print.css`（列印取消溢出隱藏並允許換行防裁切）。
 
 ### 4. AI / Gemini Markdown 智慧修復引擎 (`src/utils/formatter.ts`)
 `fixMarkdownFormatting(rawText)` 依序執行以下 **12 個嚴格有序的處理階段**（修改時切勿隨意調動順序，且必須維持**嚴格冪等性 Idempotency**）：
@@ -187,7 +191,7 @@ MarkdownWebViewer/
 ### 5. 版面狀態機、雙欄拖曳與雙向捲動同步 (`src/layout/`)
 * **三態版面與閱讀模式狀態機 (`src/layout/switcher.ts`)**：
   * 管理 `editor`（純編輯）、`split`（雙欄對照）、`preview`（純瀏覽）三態，同步更新 `#app` 與 `#app-workspace` 的 `data-layout` 屬性及頂部 Segmented 滑塊位置。
-  * 管理純瀏覽模式下的三種閱讀寬度（`ReadingMode`）：`auto`（自適應）、`tablet`（平板直式 `834px`）、`mobile`（手機直式 `412px`），寫入 `data-reading-mode` 屬性並支援 `Alt+M` 循環切換。
+  * 管理純瀏覽模式下的三種閱讀寬度（`ReadingMode`）：`auto`（自適應 `100%` 全寬）、`tablet`（平板直式 `834px`）、`mobile`（手機直式 `412px`），寫入 `data-reading-mode` 屬性並支援 `Alt+M` 循環切換。
   * 管理專注全螢幕閱讀模式（`zen-mode` class）：隱藏頂部工具列並顯示右下角 `#zen-floating-pill` 懸浮膠囊。
 * **雙向捲動同步互斥鎖 (`src/layout/sync-scroll.ts`)**：
   * 依據 `scrollTop / (scrollHeight - clientHeight)` 等比同步左右捲動位置，透過 `isEditorScrolling` 與 `isPreviewScrolling` 互斥鎖搭配 `requestAnimationFrame` 防止雙向事件無窮迴圈震顫。

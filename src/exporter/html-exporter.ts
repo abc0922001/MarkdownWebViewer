@@ -51,6 +51,10 @@ export function exportHtml(
       --ondine-font: var(--font-mono);
       --ondine-radius: 6px;
       --ondine-stroke: 1.75px;
+      --table-bg: ${isLight ? '#FFFFFF' : '#0F1011'};
+      --table-header-bg: ${isLight ? '#F5F6F7' : '#141516'};
+      --table-row-stripe: ${isLight ? 'rgba(0, 0, 0, 0.02)' : 'rgba(255, 255, 255, 0.025)'};
+      --table-row-hover: ${isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.045)'};
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -59,13 +63,16 @@ export function exportHtml(
       font-family: var(--font-sans);
       font-size: 15px;
       line-height: 1.75;
-      padding: 48px 24px;
+      padding: 36px 40px;
       display: flex;
       justify-content: center;
     }
+    @media (max-width: 768px) {
+      body { padding: 20px 16px; }
+    }
     .markdown-container {
-      max-width: 860px;
-      width: 100%;
+      inline-size: 100%;
+      max-inline-size: 100%;
     }
     h1, h2, h3, h4, h5, h6 {
       margin-top: 1.75em;
@@ -92,17 +99,62 @@ export function exportHtml(
     a { color: var(--accent-hover); text-decoration-line: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
     a:hover { text-decoration-color: var(--accent-hover); }
     hr { height: 1px; margin: 2em 0; background: var(--border-subtle); border: 0; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
+    .table-wrapper {
+      inline-size: 100%;
+      max-inline-size: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
       margin: 1.5em 0;
-      background: var(--bg-surface);
-      border-radius: 6px;
-      overflow: hidden;
+      background-color: var(--table-bg);
       border: 1px solid var(--border-subtle);
+      border-radius: 8px;
     }
-    th, td { padding: 10px 14px; border: 1px solid var(--border-subtle); text-align: left; }
-    th { background: var(--bg-surface-elevated); font-weight: 600; }
+    .table-wrapper:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+    table {
+      display: table;
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      background-color: var(--table-bg);
+    }
+    table:not(.table-wrapper > table) {
+      margin: 1.5em 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 8px 12px;
+      text-align: left;
+      vertical-align: middle;
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+    :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--border-subtle); }
+    thead th {
+      background-color: var(--table-header-bg);
+      color: var(--text-primary);
+      font-weight: 600;
+      white-space: nowrap;
+      border-block-end: 1px solid var(--border-medium);
+    }
+    :not(thead) > tr > th {
+      background-color: var(--table-header-bg);
+      color: var(--text-primary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tbody tr:not(:last-child) > :is(td, th),
+    table:not(:has(tbody)) tr:not(:last-child) > :is(td, th) {
+      border-block-end: 1px solid var(--border-subtle);
+    }
+    tfoot :is(td, th) { border-block-start: 1px solid var(--border-medium); }
+    :is(th, td) code:not(pre code) { white-space: nowrap; }
+    tbody tr:nth-child(even) { background-color: var(--table-row-stripe); }
+    tbody tr:hover { background-color: var(--table-row-hover); }
     code:not(pre code) {
       font-family: var(--font-mono);
       font-size: 0.88em;

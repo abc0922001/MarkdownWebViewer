@@ -8,7 +8,7 @@ export type LayoutMode = 'editor' | 'split' | 'preview';
 
 /**
  * 支援之純瀏覽自訂閱讀模式：
- * - `auto`: 自適應寬度（預設 max-width 860px 視窗彈性置中排版）
+ * - `auto`: 自適應寬度（預設 100% 視窗全寬彈性展開排版）
  * - `tablet`: 平板直式（834px 寬度，適配 11 吋 4:3 規格）
  * - `mobile`: 手機直式（412px 寬度，適配 6.3 吋 18:9 規格）
  */

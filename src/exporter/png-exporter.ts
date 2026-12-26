@@ -98,8 +98,12 @@ export function buildExportSandboxStyles(
   const borderMediumColor = isLight ? '#D1D5DB' : '#34343A';
 
   const tableFontSize = isMobile ? '11px' : (isTablet ? '12.5px' : '13.5px');
-  const tableCellPadding = isMobile ? '6px 5px' : (isTablet ? '8px 10px' : '10px 14px');
+  const tableCellPadding = isMobile ? '6px 5px' : (isTablet ? '8px 10px' : '8px 12px');
   const tableLineHeight = isMobile ? '1.4' : '1.5';
+  const tableBgColor = (!isMobile && !isTablet && isLight) ? '#FFFFFF' : surfaceColor;
+  const tableHeaderBgColor = (!isMobile && !isTablet && isLight) ? '#F5F6F7' : surfaceElevatedColor;
+  const tableWordBreak = isMobile ? 'break-all' : (isTablet ? 'break-word' : 'normal');
+  const tableOverflowWrap = (isMobile || isTablet) ? 'anywhere' : 'break-word';
 
   const preFontSize = isMobile ? '12px' : '13px';
   const prePadding = isMobile ? '10px 12px' : '14px 18px';
@@ -152,6 +156,14 @@ export function buildExportSandboxStyles(
       width: 0 !important;
       height: 0 !important;
     }
+    .png-export-sandbox .table-wrapper {
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+      overflow: visible !important;
+      background: transparent !important;
+    }
     .png-export-sandbox table {
       display: table !important;
       width: 100% !important;
@@ -160,10 +172,11 @@ export function buildExportSandboxStyles(
       border-collapse: separate !important;
       border-spacing: 0 !important;
       margin: 1.5em 0 !important;
-      background: ${surfaceColor} !important;
+      background: ${tableBgColor} !important;
       border: 1px solid ${borderColor} !important;
       border-radius: 8px !important;
       overflow: hidden !important;
+      font-variant-numeric: tabular-nums !important;
       box-sizing: border-box !important;
     }
     .png-export-sandbox th, .png-export-sandbox td {
@@ -172,12 +185,12 @@ export function buildExportSandboxStyles(
       border-right: 1px solid ${borderColor} !important;
       border-bottom: 1px solid ${borderColor} !important;
       padding: ${tableCellPadding} !important;
-      word-break: ${isMobile ? 'break-all' : 'break-word'} !important;
-      overflow-wrap: anywhere !important;
+      word-break: ${tableWordBreak} !important;
+      overflow-wrap: ${tableOverflowWrap} !important;
       white-space: normal !important;
       font-size: ${tableFontSize} !important;
       line-height: ${tableLineHeight} !important;
-      vertical-align: top !important;
+      vertical-align: ${(isMobile || isTablet) ? 'top' : 'middle'} !important;
     }
     .png-export-sandbox th:last-child, .png-export-sandbox td:last-child {
       border-right: none !important;
@@ -186,12 +199,16 @@ export function buildExportSandboxStyles(
       border-bottom: none !important;
     }
     .png-export-sandbox th {
-      background-color: ${surfaceElevatedColor} !important;
+      background-color: ${tableHeaderBgColor} !important;
       color: ${textColor} !important;
       font-weight: 600 !important;
+      ${(!isMobile && !isTablet) ? 'white-space: nowrap !important;' : ''}
     }
+    ${(!isMobile && !isTablet) ? `.png-export-sandbox :is(th, td) code:not(pre code) {
+      white-space: nowrap !important;
+    }` : ''}
     .png-export-sandbox tr:nth-child(even) {
-      background-color: ${isLight ? 'rgba(0, 0, 0, 0.02)' : 'rgba(255, 255, 255, 0.02)'} !important;
+      background-color: ${isLight ? 'rgba(0, 0, 0, 0.02)' : 'rgba(255, 255, 255, 0.025)'} !important;
     }
     .png-export-sandbox pre {
       white-space: pre-wrap !important;
