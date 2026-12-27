@@ -108,16 +108,28 @@ export function buildExportSandboxStyles(
   const preFontSize = isMobile ? '12px' : '13px';
   const prePadding = isMobile ? '10px 12px' : '14px 18px';
 
-  const mermaidPadding = isMobile ? '12px' : (isTablet ? '16px' : '20px');
+  const mermaidPadding = isMobile ? '12px' : (isTablet ? '16px' : '24px');
 
   const h1Size = isMobile ? '1.45em' : (isTablet ? '1.7em' : '2em');
   const h2Size = isMobile ? '1.25em' : (isTablet ? '1.35em' : '1.5em');
   const h3Size = isMobile ? '1.1em' : (isTablet ? '1.18em' : '1.25em');
+  const h2MarginTop = isMobile ? '1.9em' : '2.2em';
+  const h2MarginBottom = isMobile ? '0.45em' : '0.5em';
+  const h3MarginTop = isMobile ? '1.6em' : '1.8em';
+  const h3MarginBottom = isMobile ? '0.35em' : '0.4em';
+  const h4MarginTop = isMobile ? '1.35em' : '1.5em';
+  const h4MarginBottom = isMobile ? '0.3em' : '0.35em';
+  const breakoutMeasure = (isMobile || isTablet) ? '100%' : '960px';
 
   const bodyFontSize = isMobile ? '13px' : (isTablet ? '14px' : '14.5px');
   const bodyLineHeight = isMobile ? '1.6' : '1.75';
 
   return `
+    @property --prose-measure {
+      syntax: '<length>';
+      inherits: true;
+      initial-value: 580px;
+    }
     .png-export-sandbox {
       --bg-app: ${isLight ? '#FFFFFF' : '#010102'};
       --bg-surface: ${surfaceColor};
@@ -142,12 +154,24 @@ export function buildExportSandboxStyles(
       --ondine-font: 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
       --ondine-radius: 6px;
       --ondine-stroke: 1.75px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif !important;
+      font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif) !important;
       font-weight: ${isLight ? '400' : '380'};
       text-autospace: normal;
       text-spacing-trim: normal;
       word-wrap: break-word !important;
       overflow-wrap: anywhere !important;
+    }
+    .png-export-sandbox,
+    .png-export-sandbox > :not(style) {
+      --prose-measure: 40ic;
+      --breakout-measure: ${breakoutMeasure};
+      font-size: ${bodyFontSize} !important;
+      line-height: ${bodyLineHeight} !important;
+    }
+    .png-export-sandbox > :not(style) {
+      font-weight: inherit !important;
+      text-autospace: normal;
+      text-spacing-trim: normal;
     }
     .png-export-sandbox :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper),
     .png-export-sandbox :is(pre, code, kbd, samp, .katex, .katex-math, .katex-display-wrapper, .mermaid-wrapper) * {
@@ -168,7 +192,7 @@ export function buildExportSandboxStyles(
       height: 0 !important;
     }
     .png-export-sandbox .table-wrapper {
-      margin: 0 !important;
+      margin-block: 0 !important;
       padding: 0 !important;
       border: none !important;
       border-radius: 0 !important;
@@ -182,7 +206,7 @@ export function buildExportSandboxStyles(
       table-layout: auto !important;
       border-collapse: separate !important;
       border-spacing: 0 !important;
-      margin: 1.5em 0 !important;
+      margin-block: 1.5em !important;
       background: ${tableBgColor} !important;
       border: 1px solid ${borderColor} !important;
       border-radius: 8px !important;
@@ -222,6 +246,7 @@ export function buildExportSandboxStyles(
       background-color: ${isLight ? 'rgba(0, 0, 0, 0.02)' : 'rgba(255, 255, 255, 0.025)'} !important;
     }
     .png-export-sandbox pre {
+      margin-block: 1.4em !important;
       white-space: pre-wrap !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
@@ -231,7 +256,6 @@ export function buildExportSandboxStyles(
       border-radius: 12px !important;
       background-color: ${surfaceColor} !important;
       border: 1px solid ${borderColor} !important;
-      max-width: 100% !important;
       box-sizing: border-box !important;
     }
     .png-export-sandbox pre code {
@@ -280,7 +304,7 @@ export function buildExportSandboxStyles(
       color: ${isLight ? '#E36209' : '#EBCB8B'} !important;
     }
     .png-export-sandbox .mermaid-wrapper {
-      margin: 1.5em 0 !important;
+      margin-block: 1.75em !important;
       padding: ${mermaidPadding} !important;
       border-radius: 12px !important;
       background: ${surfaceColor} !important;
@@ -290,7 +314,6 @@ export function buildExportSandboxStyles(
       align-items: center !important;
       justify-content: center !important;
       overflow: visible !important;
-      max-width: 100% !important;
       box-sizing: border-box !important;
     }
     .png-export-sandbox .mermaid-wrapper .mermaid-diagram {
@@ -315,7 +338,7 @@ export function buildExportSandboxStyles(
       box-sizing: border-box !important;
     }
     .png-export-sandbox .katex-display-wrapper {
-      margin: 1.5em 0 !important;
+      margin-block: 1.5em !important;
       padding: ${isMobile ? '12px !important' : (isTablet ? '16px !important' : '16px 20px !important')};
       background: ${surfaceColor} !important;
       border: 1px solid ${borderColor} !important;
@@ -323,8 +346,10 @@ export function buildExportSandboxStyles(
       display: flex !important;
       justify-content: center !important;
       overflow: visible !important;
-      max-width: 100% !important;
       box-sizing: border-box !important;
+    }
+    .png-export-sandbox .katex-display-wrapper .katex-math-block {
+      margin: 0 auto !important;
     }
     .png-export-sandbox .katex-display-wrapper .katex-display {
       margin: 0 !important;
@@ -358,14 +383,13 @@ export function buildExportSandboxStyles(
       white-space: nowrap !important;
     }
     .png-export-sandbox .markdown-alert {
-      margin: 1.25em 0 !important;
+      margin-block: 1.25em !important;
       padding: ${isMobile ? '10px 12px' : '12px 16px'} !important;
       border-left: 4px solid ${borderMediumColor} !important;
       border-radius: 0 8px 8px 0 !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
       box-sizing: border-box !important;
-      max-width: 100% !important;
       background: ${surfaceColor} !important;
     }
     .png-export-sandbox .markdown-alert-title {
@@ -412,22 +436,32 @@ export function buildExportSandboxStyles(
       color: #F2555A !important;
     }
     .png-export-sandbox blockquote {
-      margin: 1.25em 0 !important;
+      margin-block: 1.25em !important;
       padding: ${isMobile ? '0.5em 0.8em' : '0.6em 1.2em'} !important;
       color: ${textSecondaryColor} !important;
       background: ${surfaceColor} !important;
       border-left: 3px solid #5E6AD2 !important;
       border-radius: 0 8px 8px 0 !important;
+      text-wrap: pretty;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
       box-sizing: border-box !important;
-      max-width: 100% !important;
+    }
+    .png-export-sandbox h1,
+    .png-export-sandbox h2,
+    .png-export-sandbox h3,
+    .png-export-sandbox h4,
+    .png-export-sandbox h5,
+    .png-export-sandbox h6 {
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
     }
     .png-export-sandbox h1 {
       font-size: ${h1Size} !important;
       border-bottom: 1px solid ${borderColor} !important;
       padding-bottom: 0.3em !important;
-      margin-top: 1.5em !important;
+      margin-top: 1.75em !important;
       margin-bottom: 0.6em !important;
       color: ${textColor} !important;
       word-break: break-word !important;
@@ -435,24 +469,24 @@ export function buildExportSandboxStyles(
     }
     .png-export-sandbox h2 {
       font-size: ${h2Size} !important;
-      margin-top: 2.2em !important;
-      margin-bottom: 0.5em !important;
+      margin-top: ${h2MarginTop} !important;
+      margin-bottom: ${h2MarginBottom} !important;
       color: ${textColor} !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
     }
     .png-export-sandbox h3 {
       font-size: ${h3Size} !important;
-      margin-top: 1.8em !important;
-      margin-bottom: 0.4em !important;
+      margin-top: ${h3MarginTop} !important;
+      margin-bottom: ${h3MarginBottom} !important;
       color: ${textColor} !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
     }
     .png-export-sandbox h4 {
       font-size: 1.08em !important;
-      margin-top: 1.5em !important;
-      margin-bottom: 0.35em !important;
+      margin-top: ${h4MarginTop} !important;
+      margin-bottom: ${h4MarginBottom} !important;
       color: ${textColor} !important;
       word-break: break-word !important;
       overflow-wrap: anywhere !important;
@@ -478,7 +512,7 @@ export function buildExportSandboxStyles(
       border: 0 !important;
       height: 1px !important;
       background-color: ${borderColor} !important;
-      margin: 1.75em 0 !important;
+      margin-block: 2em !important;
     }
     .png-export-sandbox img {
       max-width: 100% !important;
@@ -493,6 +527,17 @@ export function buildExportSandboxStyles(
       margin: 0 0.5em 0.2em -1.4em !important;
       vertical-align: middle !important;
       accent-color: #5E6AD2 !important;
+    }
+    .png-export-sandbox > :not(style) > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, .markdown-alert, .empty-placeholder) {
+      max-inline-size: min(100%, var(--prose-measure, 40ic)) !important;
+      margin-inline: auto !important;
+    }
+    .png-export-sandbox > :not(style) > :is(.table-wrapper, table:not(.table-wrapper > table), pre, .mermaid-wrapper, .katex-display-wrapper) {
+      max-inline-size: min(100%, var(--breakout-measure, 960px)) !important;
+      margin-inline: auto !important;
+    }
+    .png-export-sandbox > :not(style) > *:first-child {
+      margin-top: 0 !important;
     }
   `;
 }

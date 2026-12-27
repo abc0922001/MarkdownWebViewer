@@ -157,8 +157,8 @@ MarkdownWebViewer/
   * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤與 `data-raw`、`data-math`、`data-display`、`data-theme`、`tabindex`、`role`、`aria-label` 等自訂與無障礙屬性。
 * **現代排版版心、中英自動留白與無障礙 `.table-wrapper`（`markdown.ts`, `tokens.css`, `preview.css`, `html-exporter.ts`, `png-exporter.ts`, `print.css`）**：
   * `md.renderer.rules.table_open` / `table_close` 將 GFM 表格封裝於 `<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格">`，內層維持原生 `display: table; inline-size: 100%` 與 `font-variant-numeric: tabular-nums`。
-  * 預設自適應閱讀模式下透過 `@property --prose-measure` 於 `.markdown-body` 以正文字號計算 `40ic` 向下繼承，使純文字區塊（`h1`–`h6`、`p`、`ul`、`ol`、`blockquote`、`hr`、`.markdown-alert`）限制於 `min(100%, var(--prose-measure, 40ic))` 並左緣切齊水平置中；寬型區塊（`.table-wrapper`、`pre`、`.mermaid-wrapper`、`.katex-display-wrapper`）破格延展至 `min(100%, 960px)` 置中（列印模式則重設為 `100%`）。
-  * 移除 `h2` 分隔底線，改採親密性段距（`h2` `2.2em/0.5em`、`h3` `1.8em/0.4em`、`h4` `1.5em/0.35em`），`p`、`li`、`blockquote` 啟用 `text-wrap: pretty`；全文啟用 `text-autospace: normal; text-spacing-trim: normal;`，並於 `pre`、`code`、`kbd`、`samp`、`.katex*`、`.mermaid-wrapper` 重設為 `no-autospace` 與 `space-all`。
+  * 透過 `@property --prose-measure` 於 `.markdown-body` 以各模式正文字號計算 `40ic` 向下繼承，搭配 `--breakout-measure` 統一驅動三種閱讀模式：`auto`（`14.5px`、`40ic = 580px` 純文字置中＋`960px` 寬元素破格）、`tablet`（`834px` / 內寬 `778px`、`14px`、`40ic = 560px` 純文字置中＋`100% = 778px` 破格）與 `mobile`（`412px` / 內寬 `380px`、`13px`、`min(100%, 40ic) = 380px` 貼合並縮小 `h2`–`h4` 親密性段距）；列印模式則重設為 `100%`。
+  * 移除 `h2` 分隔底線，改採親密性段距（桌面與平板 `h2` `2.2em/0.5em`、`h3` `1.8em/0.4em`、`h4` `1.5em/0.35em`；手機 `1.9em/0.45em`、`1.6em/0.35em`、`1.35em/0.3em`），`p`、`li`、`blockquote` 啟用 `text-wrap: pretty`；全文啟用 `text-autospace: normal; text-spacing-trim: normal;`，並於 `pre`、`code`、`kbd`、`samp`、`.katex*`、`.mermaid-wrapper` 重設為 `no-autospace` 與 `space-all`。
   * `index.html` 直接以 `<link rel="stylesheet">` 載入可變字體 `Inter:wght@300..700`（`display=swap`），淺色模式維持正文字重 `400`，深色模式（`html.dark`）微調細至 `380` 以抵銷黑底白字視覺溢光感，列印回復 `400`。
   * 移除 `th, td` 上會切碎數字與短詞的 `overflow-wrap: anywhere`；表頭 `th` 與表格內行內 `code` 維持 `white-space: nowrap`，空間不足時於 `.table-wrapper` 啟用水平捲動與 `overscroll-behavior-x: contain`。
   * 深淺雙主題表格色彩統一由 `tokens.css` 的 `--table-bg`、`--table-header-bg`、`--table-row-stripe`、`--table-row-hover` 驅動，並同步對齊 `html-exporter.ts`、`png-exporter.ts`（桌面寬版重置 `.table-wrapper` 防雙重邊框，`tablet`/`mobile` 維持防截斷換行）與 `print.css`（列印取消溢出隱藏並允許換行防裁切）。
@@ -252,7 +252,7 @@ MarkdownWebViewer/
    * **Issue #21（圍欄式 ```` ```math ```` 區塊與長公式防截斷）**：`md.renderer.rules.fence` 僅攔截大小寫不敏感之 `math` 圍欄並共用 `renderMathBlockHtml`，保留 `latex` / `tex` 走 Highlight.js 高亮；`.katex-display-wrapper`（`preview.css` 與 `html-exporter.ts`）改以子節點 `.katex-math-block { margin: 0 auto; }` 取代 Flexbox `justify-content: center`，確保超寬公式可自左緣完整水平捲動不截斷。
    * **Issue #22（反引號定界行內公式 `` $`...`$ ``）**：`mathInline` 於 `$` 起始且緊接反引號時優先配對同長度閉合反引號與緊鄰之 `$`（剝除定界反引號後交由 KaTeX 渲染，避免 TeX 將 `` ` `` 轉為左單引號 `‘`）；未緊接 `$` 時立即退出，絕不誤傷貨幣符號加一般行內程式碼（如 `` $`100` 元 ``）。
 4. **純瀏覽「閱讀模式」與「PNG 長圖匯出」1:1 視覺對齊**：
-   * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式（位於 `src/styles/preview.css`），其容器寬度、內距（Padding）、字級與表格/圖表防截斷規則，必須與 `src/exporter/png-exporter.ts` 離屏沙盒設定保持 100% 同步，確保使用者在純瀏覽模式看到的畫面與匯出的 PNG 長圖完全一致。
+   * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式（位於 `src/styles/preview.css`），其容器寬度、內距（Padding）、基準字級、`--prose-measure` / `--breakout-measure` 版心與破格寬度（平板 `560px` 文字置中＋`778px` 破格、手機 `380px` 貼合＋比例化 `h2`–`h4` 段距）、`Inter` 優先字型堆疊與表格/圖表防截斷規則（`.table-wrapper` 改 `margin-block: 0` 並由 `table` 補回外框與 `margin-block: 1.5em`），必須與 `src/exporter/png-exporter.ts` 離屏沙盒（含 `.png-export-sandbox > :not(style)` 雙層 `.markdown-body` 覆寫與 `margin-block`）保持 100% 同步。
 
 ### 3. 版本號升級標準作業程序 (Version Bump SOP)
 本專案採用 **`package.json` 單一事實來源（Single Source of Truth）** 機制管理版本號：

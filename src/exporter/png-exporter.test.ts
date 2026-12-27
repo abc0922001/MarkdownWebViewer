@@ -159,6 +159,39 @@ describe('PNG Exporter (png-exporter)', () => {
       expect(darkCss).toContain('font-weight: 380;');
       expect(darkCss).toContain('text-autospace: normal;');
     });
+
+    it('平板直式規格 (tablet) 應套用 14px 基準字號、40ic 文字置中與 100% 寬元素破格且不覆蓋水平置中', () => {
+      const tabletCss = buildExportSandboxStyles(true, false, true);
+      expect(tabletCss).toContain('@property --prose-measure');
+      expect(tabletCss).toContain('--prose-measure: 40ic;');
+      expect(tabletCss).toContain('--breakout-measure: 100%;');
+      expect(tabletCss).toContain('font-size: 14px !important;');
+      expect(tabletCss).toContain('max-inline-size: min(100%, var(--prose-measure, 40ic)) !important;');
+      expect(tabletCss).toContain('margin-inline: auto !important;');
+      expect(tabletCss).toContain("font-family: var(--font-sans, 'Inter'");
+      expect(tabletCss).toContain('margin-top: 2.2em !important;');
+      expect(tabletCss).toContain('margin-bottom: 0.5em !important;');
+      expect(tabletCss).not.toContain('margin: 1.25em 0');
+      expect(tabletCss).not.toContain('margin: 1.5em 0');
+      expect(tabletCss).not.toContain('margin: 1.75em 0');
+    });
+
+    it('手機直式規格 (mobile) 應套用 13px 基準字號、比例化 h2–h4 親密性段距與深色 380 字重', () => {
+      const mobileLightCss = buildExportSandboxStyles(true, true, false);
+      expect(mobileLightCss).toContain('font-size: 13px !important;');
+      expect(mobileLightCss).toContain('--breakout-measure: 100%;');
+      expect(mobileLightCss).toContain('margin-top: 1.9em !important;');
+      expect(mobileLightCss).toContain('margin-bottom: 0.45em !important;');
+      expect(mobileLightCss).toContain('margin-top: 1.6em !important;');
+      expect(mobileLightCss).toContain('margin-bottom: 0.35em !important;');
+      expect(mobileLightCss).toContain('margin-top: 1.35em !important;');
+      expect(mobileLightCss).toContain('margin-bottom: 0.3em !important;');
+      expect(mobileLightCss).toContain('font-weight: 400;');
+
+      const mobileDarkCss = buildExportSandboxStyles(false, true, false);
+      expect(mobileDarkCss).toContain('font-weight: 380;');
+      expect(mobileDarkCss).toContain('text-autospace: normal;');
+    });
   });
 
   describe('exportPng', () => {

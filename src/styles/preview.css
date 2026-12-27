@@ -55,15 +55,13 @@ html.dark .markdown-body {
   height: auto;
 }
 
-/* 預設自適應閱讀模式：純文字區塊限制 40ic 版心並水平置中，寬型圖表與表格破格延展至 960px */
-.preview-scroll-container:not([data-reading-mode="tablet"]):not([data-reading-mode="mobile"])
-  .markdown-body > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, .markdown-alert, .empty-placeholder) {
+/* 純文字區塊限制 --prose-measure (40ic) 版心並水平置中，寬型圖表與表格延展至 --breakout-measure */
+.markdown-body > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, .markdown-alert, .empty-placeholder) {
   max-inline-size: min(100%, var(--prose-measure, 40ic));
   margin-inline: auto;
 }
 
-.preview-scroll-container:not([data-reading-mode="tablet"]):not([data-reading-mode="mobile"])
-  .markdown-body > :is(.table-wrapper, table:not(.table-wrapper > table), pre, .mermaid-wrapper, .katex-display-wrapper) {
+.markdown-body > :is(.table-wrapper, table:not(.table-wrapper > table), pre, .mermaid-wrapper, .katex-display-wrapper) {
   max-inline-size: min(100%, var(--breakout-measure, 960px));
   margin-inline: auto;
 }
@@ -539,6 +537,10 @@ html.light .markdown-body code:not(pre code) {
 }
 
 .preview-scroll-container[data-reading-mode="tablet"] .markdown-body {
+  --prose-measure: 40ic;
+  --breakout-measure: 100%;
+  font-size: 14px !important;
+  line-height: 1.75 !important;
   width: 834px !important;
   max-width: 100% !important;
   margin: 0 auto !important;
@@ -562,7 +564,7 @@ html.light .markdown-body code:not(pre code) {
 }
 
 .preview-scroll-container[data-reading-mode="tablet"] .markdown-body .table-wrapper {
-  margin: 0 !important;
+  margin-block: 0 !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
@@ -581,6 +583,8 @@ html.light .markdown-body code:not(pre code) {
   table-layout: auto !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
+  margin-block: 1.5em !important;
+  border: 1px solid var(--border-subtle) !important;
   border-radius: 8px !important;
   overflow: hidden !important;
   box-sizing: border-box !important;
@@ -634,6 +638,10 @@ html.light .markdown-body code:not(pre code) {
 }
 
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body {
+  --prose-measure: 40ic;
+  --breakout-measure: 100%;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
   width: 412px !important;
   max-width: 100% !important;
   margin: 0 auto !important;
@@ -646,9 +654,17 @@ html.light .markdown-body code:not(pre code) {
 }
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body h2 {
   font-size: 1.25em !important;
+  margin-top: 1.9em;
+  margin-bottom: 0.45em;
 }
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body h3 {
   font-size: 1.1em !important;
+  margin-top: 1.6em;
+  margin-bottom: 0.35em;
+}
+.preview-scroll-container[data-reading-mode="mobile"] .markdown-body h4 {
+  margin-top: 1.35em;
+  margin-bottom: 0.3em;
 }
 
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body p,
@@ -666,7 +682,7 @@ html.light .markdown-body code:not(pre code) {
 }
 
 .preview-scroll-container[data-reading-mode="mobile"] .markdown-body .table-wrapper {
-  margin: 0 !important;
+  margin-block: 0 !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
@@ -685,6 +701,8 @@ html.light .markdown-body code:not(pre code) {
   table-layout: auto !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
+  margin-block: 1.5em !important;
+  border: 1px solid var(--border-subtle) !important;
   border-radius: 8px !important;
   overflow: hidden !important;
   box-sizing: border-box !important;
