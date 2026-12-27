@@ -1054,6 +1054,170 @@ def calculate(a, b):
     });
   });
 
+  describe('CommonMark §6.1 / §4.5 多反引號行內程式碼與圍欄遮罩回歸測試', () => {
+    it('應完整保留 README 核心功能表（含同行雙 ` ``` ` 區塊）且二次執行嚴格冪等', () => {
+      const readmeTable = [
+        '## 🌟 核心功能詳解 (Key Features)',
+        '',
+        '### 1. ✨ AI / Gemini 排版智慧「自動修正」引擎 (`Alt + F`)',
+        '專門解決從各大 AI 聊天介面複製內容時常見的格式損毀問題：',
+        '',
+        '| 常見 AI 複製排版問題 | 修正前範例 | 自動修正後結果 |',
+        '| :--- | :--- | :--- |',
+        '| **Gemini 雙重超連結** | `[[官方文件](https://example.com)](https://example.com)` | `[官方文件](https://example.com)` |',
+        '| **粗體與超連結錯位** | `**替代方案：[Notesnook**](https://notesnook.com)` | `**替代方案：[Notesnook](https://notesnook.com)**` |',
+        '| **粗體與行內程式碼錯位** | `` **絕對不要點選 `Wipe data/factory reset**` `` | `` **絕對不要點選 `Wipe data/factory reset`** `` |',
+        '| **遺失巢狀子清單縮排** | 父項以冒號 `：` 結尾或為純粗體標題，下方子項目卻未縮排 | 自動辨識階層並為下方子清單補齊 2 格空格縮排 |',
+        '| **單行黏合清單** | `重點如下： * **第一點** 說明。 * **第二點** 說明。` | 自動於清單標記處換行拆分為獨立清單項目 |',
+        '| **斷裂或殘缺的表格** | 表格儲存格跨行斷裂、夾雜空白行、孤立 `\\|` 或頭尾漏掉 `\\|` | 自動縫合跨行內容、剔除孤立管線並還原標準表格 |',
+        '| **LaTeX 比較與數學符號** | `$\\le$`、`$\\ge$`、`$\\neq$`、`$\\approx$`、`$\\pm$`、`$\\times$`、`$\\div$`、`$\\degree$`、`$\\sim$`、`$\\infty$` | 自動轉為標準 Unicode 符號 `≤`、`≥`、`≠`、`≈`、`±`、`×`、`÷`、`°`、`~`、`∞` |',
+        '| **粗體失效與中英間距** | `** 粗體 **`、`了**「引號粗體」**是`、`使用**React**框架` | `**粗體**`、`了 **「引號粗體」** 是`、`使用 **React** 框架` |',
+        '| **標題、清單與待辦語法** | `#標題`、`-項目`、`-[x]完成任務`、未閉合的 ` ``` ` 區塊 | `# 標題`、`- 項目`、`- [x] 完成任務`、自動補齊結尾 ` ``` ` |',
+        '| **隱形字元與多餘空行** | 夾帶零寬空格（`\\u200B`~`\\u2060`、`\\uFEFF`）或連續多行空白 | 自動清除隱形字元並將連續空行壓縮為標準雙換行 |',
+      ].join('\n');
+
+      const first = fixMarkdownFormatting(readmeTable);
+      expect(first.changed).toBe(false);
+      expect(first.fixesSummary).toEqual([]);
+      expect(first.formatted).toBe(readmeTable);
+
+      const second = fixMarkdownFormatting(first.formatted);
+      expect(second.changed).toBe(false);
+      expect(second.formatted).toBe(readmeTable);
+
+      const html = renderMarkdownToHtml(first.formatted);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const rows = doc.querySelectorAll('tbody tr');
+      expect(rows.length).toBe(10);
+
+      const row9Cells = rows[8].querySelectorAll('td');
+      expect(row9Cells.length).toBe(3);
+      expect(row9Cells[0].textContent?.trim()).toBe('標題、清單與待辦語法');
+      expect(row9Cells[2].textContent).toContain('自動補齊結尾 ```');
+
+      const row10Cells = rows[9].querySelectorAll('td');
+      expect(row10Cells.length).toBe(3);
+      expect(row10Cells[0].textContent?.trim()).toBe('隱形字元與多餘空行');
+      expect(row10Cells[1].textContent).toContain('\\u200B');
+    });
+
+    it('應在含多反引號行內程式碼之破損表格中精準修復空行與漏尾管線而不吞噬欄位分隔符', () => {
+      const broken = [
+        '| 項目 | 語法 | 輸出 |',
+        '| :--- | :--- | :--- |',
+        '| 圍欄區塊 | 未閉合的 ` ``` ` 語法 | 補齊 ` ``` `',
+        '',
+        '| 管線字元 | 使用 `` `a | b` `` 示範 | 完整保留 ` ``` ` 與管線 |',
+        '| 下一列 | 說明 | 完成 |',
+      ].join('\n');
+
+      const expected = [
+        '| 項目 | 語法 | 輸出 |',
+        '| :--- | :--- | :--- |',
+        '| 圍欄區塊 | 未閉合的 ` ``` ` 語法 | 補齊 ` ``` ` |',
+        '| 管線字元 | 使用 `` `a | b` `` 示範 | 完整保留 ` ``` ` 與管線 |',
+        '| 下一列 | 說明 | 完成 |',
+      ].join('\n');
+
+      const first = fixMarkdownFormatting(broken);
+      expect(first.changed).toBe(true);
+      expect(first.formatted).toBe(expected);
+
+      const second = fixMarkdownFormatting(first.formatted);
+      expect(second.changed).toBe(false);
+      expect(second.formatted).toBe(expected);
+    });
+
+    it('應正確處理表格內反斜線逸出反引號、區段內結尾反斜線以及 \\| 與 \\\\| 邊界', () => {
+      const table = [
+        '| 情境 | 欄位 A | 欄位 B |',
+        '| :--- | :--- | :--- |',
+        '| 逸出反引號 | \\`文字 | 尾端 `程式碼` |',
+        '| 區段內反斜線 | `C:\\Temp\\` | 正常第二欄 |',
+        '| 單反斜線管線 | 保留 \\| 在同欄 | 第二欄 |',
+        '| 雙反斜線管線 | 結尾反斜線\\\\| 第二欄 |',
+      ].join('\n');
+
+      const expected = [
+        '| 情境 | 欄位 A | 欄位 B |',
+        '| :--- | :--- | :--- |',
+        '| 逸出反引號 | \\`文字 | 尾端 `程式碼` |',
+        '| 區段內反斜線 | `C:\\Temp\\` | 正常第二欄 |',
+        '| 單反斜線管線 | 保留 \\| 在同欄 | 第二欄 |',
+        '| 雙反斜線管線 | 結尾反斜線\\\\ | 第二欄 |',
+      ].join('\n');
+
+      const first = fixMarkdownFormatting(table);
+      expect(first.changed).toBe(true);
+      expect(first.formatted).toBe(expected);
+
+      const second = fixMarkdownFormatting(first.formatted);
+      expect(second.changed).toBe(false);
+      expect(second.formatted).toBe(expected);
+
+      const html = renderMarkdownToHtml(first.formatted);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const rows = doc.querySelectorAll('tbody tr');
+      expect(rows.length).toBe(4);
+      rows.forEach((row) => {
+        expect(row.querySelectorAll('td').length).toBe(3);
+      });
+      expect(rows[1].querySelectorAll('td')[1].textContent).toBe('C:\\Temp\\');
+      expect(rows[2].querySelectorAll('td')[1].textContent).toContain('|');
+      expect(rows[3].querySelectorAll('td')[1].textContent).toBe('結尾反斜線\\');
+      expect(rows[3].querySelectorAll('td')[2].textContent).toBe('第二欄');
+    });
+
+    it('應依 CommonMark §4.5 正確隔離行內多反引號、4 反引號圍欄與未閉合波浪號／反引號圍欄', () => {
+      // 1. 行內出現 ```` ``` ```` 或跨行分散的 ` ``` ` 時，不應誤判為圍欄區塊而跳過中間修復
+      const inlineTicksDoc = [
+        '第一段示範 ```` ``` ```` 與 ` ``` ` 符號。',
+        '',
+        '中間數值 A $\\le$ 10，來源 [[官方](https://example.com)](https://example.com)。',
+        '',
+        '* **父項目**：',
+        '* 子項目應正常縮排。',
+        '',
+        '末段再次提及 ` ``` ` 標記。',
+      ].join('\n');
+
+      const inlineRes = fixMarkdownFormatting(inlineTicksDoc);
+      expect(inlineRes.changed).toBe(true);
+      expect(inlineRes.formatted).toContain('中間數值 A ≤ 10，來源 [官方](https://example.com)。');
+      expect(inlineRes.formatted).toContain('* **父項目**：\n  * 子項目應正常縮排。');
+      expect(fixMarkdownFormatting(inlineRes.formatted).changed).toBe(false);
+
+      // 2. 4 反引號圍欄內含未閉合 ```js、破損表格與 Python ** 運算子時，應完全保留且不誤補 ```
+      const fourBacktickFence = [
+        '````markdown',
+        '```js',
+        'const x = a ** 2 + b ** 2;',
+        '| A | B |',
+        '| --- | --- |',
+        '| 1',
+        '| 2 |',
+        '````',
+      ].join('\n');
+
+      const fenceRes = fixMarkdownFormatting(fourBacktickFence);
+      expect(fenceRes.changed).toBe(false);
+      expect(fenceRes.formatted).toBe(fourBacktickFence);
+
+      // 3. 未閉合之 ~~~python 與 ````markdown 應於文末自動補齊對應閉合標記且具冪等性
+      const unclosedTilde = '~~~python\nprint("hello")';
+      const tildeRes = fixMarkdownFormatting(unclosedTilde);
+      expect(tildeRes.changed).toBe(true);
+      expect(tildeRes.formatted).toBe('~~~python\nprint("hello")\n~~~\n');
+      expect(fixMarkdownFormatting(tildeRes.formatted).changed).toBe(false);
+
+      const unclosedFour = '````markdown\n```js\nconst a = 1;';
+      const fourRes = fixMarkdownFormatting(unclosedFour);
+      expect(fourRes.changed).toBe(true);
+      expect(fourRes.formatted).toBe('````markdown\n```js\nconst a = 1;\n````\n');
+      expect(fixMarkdownFormatting(fourRes.formatted).changed).toBe(false);
+    });
+  });
+
   describe('SAMPLE_MARKDOWN 範例模板排版品質驗證', () => {
     it('範例模板本身應符合所有排版與格式標準，執行 fixMarkdownFormatting 應回傳 changed: false', () => {
       const result = fixMarkdownFormatting(SAMPLE_MARKDOWN);

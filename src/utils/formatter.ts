@@ -18,6 +18,240 @@ export interface FixResult {
 }
 
 /**
+ * 單行行內程式碼區段（Inline Code Span）位置與內容介面。
+ */
+interface InlineCodeSpan {
+  /** 區段於該行之起始索引（含開啟反引號） */
+  start: number;
+  /** 區段於該行之結束索引（不含，即閉合反引號後一字元） */
+  end: number;
+  /** 開啟與閉合之極大連續反引號字串 */
+  ticks: string;
+  /** 反引號內部之原始程式碼內容 */
+  inner: string;
+  /** 含首尾反引號之完整原始片段 */
+  raw: string;
+}
+
+/**
+ * 多行圍欄程式碼區塊遮罩結果介面。
+ */
+interface FencedCodeMaskResult {
+  /** 已將圍欄程式碼區塊替換為佔位符之文字內容 */
+  maskedText: string;
+  /** 依序儲存之原始圍欄程式碼區塊文字陣列 */
+  blocks: string[];
+  /** 若文末存在未閉合之圍欄程式碼區塊，為其對應之最小閉合標記字串（如 ``` 或 ~~~）；否則為 null */
+  unclosedFence: string | null;
+}
+
+/**
+ * 依 CommonMark §6.1（Code spans）掃描單行內所有行內程式碼區段。
+ *
+ * 開啟與閉合標記皆必須為完整連續的極大反引號序列（Maximal Backtick String）且長度相等，
+ * 避免如 `` ` ``` ` `` 在遇到內層反引號時提前誤閉合並吞噬後續表格管線 `|`。
+ * 區段外側之反斜線逸出（CommonMark §2.4）會跳過下一個字元，防止 `` \` `` 誤開程式碼區段；
+ * 區段內部之反斜線則視為純字面字元，確保 `` `C:\` `` 與 `` `\uFEFF` `` 正常閉合。
+ * 時間複雜度為 O(N)，無正則回溯風險。
+ *
+ * @param line 待掃描之單行文字
+ * @returns 行內程式碼區段陣列（依出現順序排列）
+ */
+function scanInlineCodeSpansInLine(line: string): InlineCodeSpan[] {
+  if (!line.includes('`')) return [];
+
+  // 預先建立各長度極大反引號序列之最後出現起始索引，避免無閉合標記時反覆掃描
+  const lastRuns: Record<number, number> = {};
+  let scanPos = 0;
+  while ((scanPos = line.indexOf('`', scanPos)) !== -1) {
+    const runStart = scanPos;
+    while (scanPos < line.length && line.charCodeAt(scanPos) === 96) {
+      scanPos++;
+    }
+    lastRuns[scanPos - runStart] = runStart;
+  }
+
+  const spans: InlineCodeSpan[] = [];
+  let pos = 0;
+  while (pos < line.length) {
+    const ch = line.charCodeAt(pos);
+    // 區段外遇到反斜線時，依 CommonMark §2.4 跳過下一個被逸出字元
+    if (ch === 92) {
+      pos += 2;
+      continue;
+    }
+    if (ch !== 96) {
+      pos++;
+      continue;
+    }
+
+    const start = pos;
+    while (pos < line.length && line.charCodeAt(pos) === 96) {
+      pos++;
+    }
+    const openerLength = pos - start;
+
+    let matched = false;
+    if ((lastRuns[openerLength] ?? -1) >= pos) {
+      let matchEnd = pos;
+      let matchStart: number;
+      while ((matchStart = line.indexOf('`', matchEnd)) !== -1) {
+        matchEnd = matchStart + 1;
+        while (matchEnd < line.length && line.charCodeAt(matchEnd) === 96) {
+          matchEnd++;
+        }
+        if (matchEnd - matchStart === openerLength) {
+          spans.push({
+            start,
+            end: matchEnd,
+            ticks: line.slice(start, pos),
+            inner: line.slice(pos, matchStart),
+            raw: line.slice(start, matchEnd),
+          });
+          pos = matchEnd;
+          matched = true;
+          break;
+        }
+      }
+    }
+
+    // 找不到同長度閉合序列時，pos 已位於此極大反引號序列末端，直接向後掃描絕不回溯拆短
+    if (!matched) {
+      continue;
+    }
+  }
+
+  return spans;
+}
+
+/**
+ * 依據 CommonMark §6.1 規則替換單行內所有行內程式碼區段，其餘文字原樣保留。
+ *
+ * @param line 待處理之單行文字
+ * @param replacer 針對每個行內程式碼區段回傳替換字串之回呼函式
+ * @returns 替換完成之單行文字
+ */
+function replaceInlineCodeSpansInLine(line: string, replacer: (span: InlineCodeSpan) => string): string {
+  const spans = scanInlineCodeSpansInLine(line);
+  if (spans.length === 0) return line;
+
+  let result = '';
+  let cursor = 0;
+  for (const span of spans) {
+    result += line.slice(cursor, span.start) + replacer(span);
+    cursor = span.end;
+  }
+  result += line.slice(cursor);
+  return result;
+}
+
+/**
+ * 依 CommonMark §4.5（Fenced code blocks）逐行掃描並遮罩多行圍欄程式碼區塊。
+ *
+ * 僅將位於行首（允許前導空白）之連續反引號（且資訊字串不含反引號）或波浪號行視為圍欄起點，
+ * 避免段落或表格行內的 `` ` ``` ` `` 與 ```` ```` ``` ```` ```` 被跨行誤判為圍欄區塊。
+ * 處於圍欄內時，僅相同圍欄字元、長度大於等於開啟長度且行尾僅含空白者才視為閉合。
+ *
+ * @param text 已標準化為 LF 換行之 Markdown 文字內容
+ * @returns 包含遮罩後文字、原始區塊清單與未閉合圍欄標記之結果物件
+ */
+function maskFencedCodeBlocks(text: string): FencedCodeMaskResult {
+  const lines = text.split('\n');
+  const blocks: string[] = [];
+  const outputLines: string[] = [];
+  let openFence: { char: '`' | '~'; length: number; startLine: number } | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (openFence === null) {
+      // 反引號圍欄開啟條件（CommonMark §4.5）：資訊字串不可含有反引號字元
+      const backtickOpen = line.match(/^[ \t]*(`{3,})([^`]*)$/);
+      if (backtickOpen) {
+        openFence = { char: '`', length: backtickOpen[1].length, startLine: i };
+        continue;
+      }
+      const tildeOpen = line.match(/^[ \t]*(~{3,})(.*)$/);
+      if (tildeOpen) {
+        openFence = { char: '~', length: tildeOpen[1].length, startLine: i };
+        continue;
+      }
+      outputLines.push(line);
+      continue;
+    }
+
+    // 圍欄內閉合檢查：必須為同字元、長度 >= 開啟長度且後方僅含空白
+    const closePattern = openFence.char === '`' ? /^[ \t]*(`{3,})[ \t]*$/ : /^[ \t]*(~{3,})[ \t]*$/;
+    const closeMatch = line.match(closePattern);
+    if (closeMatch && closeMatch[1].length >= openFence.length) {
+      blocks.push(lines.slice(openFence.startLine, i + 1).join('\n'));
+      outputLines.push(`\x00FENCED_${blocks.length - 1}\x00`);
+      openFence = null;
+    }
+  }
+
+  let unclosedFence: string | null = null;
+  if (openFence !== null) {
+    blocks.push(lines.slice(openFence.startLine).join('\n'));
+    outputLines.push(`\x00FENCED_${blocks.length - 1}\x00`);
+    unclosedFence = openFence.char.repeat(openFence.length);
+  }
+
+  return {
+    maskedText: outputLines.join('\n'),
+    blocks,
+    unclosedFence,
+  };
+}
+
+/**
+ * 還原由 `maskFencedCodeBlocks` 遮罩之多行圍欄程式碼區塊。
+ *
+ * 使用回呼函式進行取代，避免原始程式碼內容中的 `$1`、`${...}` 觸發 `String.replace` 特殊取代規則。
+ *
+ * @param maskedText 含 `\x00FENCED_<idx>\x00` 佔位符之文字
+ * @param blocks 原始圍欄程式碼區塊陣列
+ * @returns 還原後之文字內容
+ */
+function restoreFencedCodeBlocks(maskedText: string, blocks: string[]): string {
+  if (blocks.length === 0) return maskedText;
+  return maskedText.replace(/\x00FENCED_(\d+)\x00/g, (_, idx: string) => blocks[parseInt(idx, 10)]);
+}
+
+/**
+ * 依 CommonMark §4.5 與 §6.1 同時遮罩多行圍欄程式碼區塊與單行行內程式碼。
+ *
+ * 還原時會先還原行內程式碼佔位符，再還原圍欄區塊佔位符。
+ *
+ * @param text 待遮罩之 Markdown 文字內容
+ * @returns 遮罩後文字與還原函式
+ */
+function maskCodeBlocksAndInlineCode(text: string): { maskedText: string; restore: (input: string) => string } {
+  const { maskedText: fencedMasked, blocks } = maskFencedCodeBlocks(text);
+  const inlineSpans: string[] = [];
+  const fullyMasked = fencedMasked
+    .split('\n')
+    .map((line) =>
+      replaceInlineCodeSpansInLine(line, (span) => {
+        inlineSpans.push(span.raw);
+        return `\x00INLINE_${inlineSpans.length - 1}\x00`;
+      })
+    )
+    .join('\n');
+
+  return {
+    maskedText: fullyMasked,
+    restore: (input: string): string => {
+      const withInline =
+        inlineSpans.length === 0
+          ? input
+          : input.replace(/\x00INLINE_(\d+)\x00/g, (_, idx: string) => inlineSpans[parseInt(idx, 10)]);
+      return restoreFencedCodeBlocks(withInline, blocks);
+    },
+  };
+}
+
+/**
  * 執行 Markdown 內容自動排版與格式修復。
  *
  * 依序進行行尾換行標準化、清除隱形零寬字元、修復粗體標記、拼接修補斷裂表格、
@@ -99,11 +333,8 @@ export function fixMarkdownFormatting(rawText: string): FixResult {
   }
 
   // 4 & 5. 遮罩保護多行程式碼區塊，避免修改程式碼中的 # 註解或 * 運算子/解包語法
-  const listCodeSpans: string[] = [];
-  let processedNoCode = text.replace(/```[\s\S]*?```/g, (match) => {
-    listCodeSpans.push(match);
-    return `\x00CODEBLOCK_${listCodeSpans.length - 1}\x00`;
-  });
+  const { maskedText: listCodeMasked, blocks: listCodeBlocks } = maskFencedCodeBlocks(text);
+  let processedNoCode = listCodeMasked;
 
   // 4. 校正標題語法缺少空格（例如：#標題 轉為 # 標題）
   const beforeHeading = processedNoCode;
@@ -136,12 +367,12 @@ export function fixMarkdownFormatting(rawText: string): FixResult {
   }
 
   // 還原程式碼區塊
-  text = processedNoCode.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, idx) => listCodeSpans[parseInt(idx, 10)]);
+  text = restoreFencedCodeBlocks(processedNoCode, listCodeBlocks);
 
-  // 6. 檢查程式碼區塊閉合性，若開閉標記個數為奇數則於文末補齊閉合反引號
-  const codeBlockCount = (text.match(/^```/gm) || []).length;
-  if (codeBlockCount % 2 !== 0) {
-    text = text.trimEnd() + '\n```\n';
+  // 6. 檢查程式碼區塊閉合性，若文末存在未閉合圍欄則補齊對應閉合標記
+  const { unclosedFence } = maskFencedCodeBlocks(text);
+  if (unclosedFence !== null) {
+    text = `${text.trimEnd()}\n${unclosedFence}\n`;
     fixes.push('自動補齊未閉合的程式碼區塊 (```)');
   }
 
@@ -171,12 +402,8 @@ export function fixMarkdownFormatting(rawText: string): FixResult {
  * @returns 修正超連結後的文字內容
  */
 export function fixGeminiDoubleLinks(text: string): string {
-  // 保護多行程式碼區塊與行內程式碼，避免取代程式碼內容
-  const codeSpans: string[] = [];
-  const textWithoutCode = text.replace(/(```[\s\S]*?```|`[^`\r\n]+`)/g, (match) => {
-    codeSpans.push(match);
-    return `\x00CODE_${codeSpans.length - 1}\x00`;
-  });
+  // 保護多行圍欄程式碼區塊與行內程式碼，避免取代程式碼內容
+  const { maskedText: textWithoutCode, restore } = maskCodeBlocksAndInlineCode(text);
 
   let result = textWithoutCode;
 
@@ -186,9 +413,8 @@ export function fixGeminiDoubleLinks(text: string): string {
   // 2. 相容處理外層為 Google Redirect 包裝或相異之雙重超連結：[[文字](URL1)](URL2) ➔ 優先保留內層真實 URL1
   result = result.replace(/\[\[([^\]\r\n]+)\]\((https?:\/\/[^\s\)\r\n]+)\)\]\((?:https?:\/\/[^\s\)\r\n]+)\)/g, '[$1]($2)');
 
-  // 還原程式碼區塊
-  result = result.replace(/\x00CODE_(\d+)\x00/g, (_, idx) => codeSpans[parseInt(idx, 10)]);
-  return result;
+  // 還原程式碼區塊與行內程式碼
+  return restore(result);
 }
 
 /**
@@ -216,11 +442,7 @@ export function fixGeminiDoubleLinks(text: string): string {
  */
 export function fixMisplacedBoldInlineCode(text: string): string {
   // 保護多行圍欄程式碼區塊（```...``` 或 ~~~...~~~）
-  const fencedBlocks: string[] = [];
-  const textWithoutFenced = text.replace(/(`{3,}|~{3,})[\s\S]*?\1/g, (match) => {
-    fencedBlocks.push(match);
-    return `\x00FENCED_${fencedBlocks.length - 1}\x00`;
-  });
+  const { maskedText: textWithoutFenced, blocks: fencedBlocks } = maskFencedCodeBlocks(text);
 
   // 輔助函式：計算有效粗體星號序列（長度為 2 或 3；長度 >= 4 為空粗體 **** 不參與配對）
   const countValidBoldRuns = (str: string): number =>
@@ -230,19 +452,8 @@ export function fixMisplacedBoldInlineCode(text: string): string {
     let currentLine = line;
 
     for (let pass = 0; pass < 10; pass++) {
-      // 收集當前行內所有反引號程式碼片段（支援單反引號與多反引號）
-      const spans: { start: number; end: number; ticks: string; inner: string; raw: string }[] = [];
-      const codeRegex = /(`+)([^\r\n]*?)\1/g;
-      let match: RegExpExecArray | null;
-      while ((match = codeRegex.exec(currentLine)) !== null) {
-        spans.push({
-          start: match.index,
-          end: match.index + match[0].length,
-          ticks: match[1],
-          inner: match[2],
-          raw: match[0],
-        });
-      }
+      // 收集當前行內所有反引號程式碼片段（依 CommonMark §6.1 極大反引號匹配）
+      const spans = scanInlineCodeSpansInLine(currentLine);
       if (spans.length === 0) break;
 
       // 將行內程式碼替換為等長反引號佔位字串（`aaa...`），維持外部索引與首尾反引號字元一致
@@ -352,9 +563,7 @@ export function fixMisplacedBoldInlineCode(text: string): string {
     return currentLine;
   });
 
-  return fixedLines
-    .join('\n')
-    .replace(/\x00FENCED_(\d+)\x00/g, (_, idx) => fencedBlocks[parseInt(idx, 10)]);
+  return restoreFencedCodeBlocks(fixedLines.join('\n'), fencedBlocks);
 }
 
 /**
@@ -380,12 +589,8 @@ export function fixMisplacedBoldInlineCode(text: string): string {
  * @returns 修正粗體超連結邊界後的文字內容
  */
 export function fixMisplacedBoldLinks(text: string): string {
-  // 保護多行程式碼區塊與行內程式碼，避免取代程式碼內容
-  const codeSpans: string[] = [];
-  const textWithoutCode = text.replace(/(```[\s\S]*?```|`[^`\r\n]+`)/g, (match) => {
-    codeSpans.push(match);
-    return `\x00CODE_${codeSpans.length - 1}\x00`;
-  });
+  // 保護多行圍欄程式碼區塊與行內程式碼，避免取代程式碼內容
+  const { maskedText: textWithoutCode, restore } = maskCodeBlocksAndInlineCode(text);
 
   // 輔助函式：計算有效粗體星號序列（長度為 2 或 3；長度 >= 4 為空粗體 **** 不參與配對）
   const countValidBoldRuns = (str: string): number =>
@@ -444,10 +649,8 @@ export function fixMisplacedBoldLinks(text: string): string {
     return currentLine;
   });
 
-  let result = fixedLines.join('\n');
-  // 還原程式碼區塊
-  result = result.replace(/\x00CODE_(\d+)\x00/g, (_, idx) => codeSpans[parseInt(idx, 10)]);
-  return result;
+  // 還原程式碼區塊與行內程式碼
+  return restore(fixedLines.join('\n'));
 }
 
 /**
@@ -461,12 +664,8 @@ export function fixMisplacedBoldLinks(text: string): string {
  * @returns 拆分換行後之文字內容
  */
 export function fixInlinedLists(text: string): string {
-  // 保護多行程式碼區塊與行內程式碼
-  const codeSpans: string[] = [];
-  const textWithoutCode = text.replace(/(```[\s\S]*?```|`[^`\r\n]+`)/g, (match) => {
-    codeSpans.push(match);
-    return `\x00CODE_${codeSpans.length - 1}\x00`;
-  });
+  // 保護多行圍欄程式碼區塊與行內程式碼
+  const { maskedText: textWithoutCode, restore } = maskCodeBlocksAndInlineCode(text);
 
   const lines = textWithoutCode.split('\n');
   const resultLines: string[] = [];
@@ -497,9 +696,7 @@ export function fixInlinedLists(text: string): string {
     }
   }
 
-  let result = resultLines.join('\n');
-  result = result.replace(/\x00CODE_(\d+)\x00/g, (_, idx) => codeSpans[parseInt(idx, 10)]);
-  return result;
+  return restore(resultLines.join('\n'));
 }
 
 /**
@@ -564,7 +761,7 @@ function parseListLine(line: string): ParsedListLine | null {
   const requiredChildIndent = indent + marker.length + effectivePostSpaces;
 
   const endsWithColon = trimmedContent.length > 0 && /[:：]$/.test(trimmedContent);
-  const maskedContent = trimmedContent.replace(/(`+)([^\r\n]*?)\1/g, (m) => 'a'.repeat(m.length));
+  const maskedContent = replaceInlineCodeSpansInLine(trimmedContent, (sp) => 'a'.repeat(sp.raw.length));
   const isPureBold =
     maskedContent.startsWith('**') &&
     maskedContent.endsWith('**') &&
@@ -606,11 +803,7 @@ function parseListLine(line: string): ParsedListLine | null {
  */
 export function fixOrphanedNestedIndentation(text: string): { result: string; changed: boolean } {
   // 保護多行圍欄程式碼區塊（```...``` 或 ~~~...~~~），避免修改程式碼中的冒號與縮排
-  const codeBlocks: string[] = [];
-  const textWithoutCode = text.replace(/(`{3,}|~{3,})[\s\S]*?\1/g, (match) => {
-    codeBlocks.push(match);
-    return `\x00CODEBLOCK_${codeBlocks.length - 1}\x00`;
-  });
+  const { maskedText: textWithoutCode, blocks: codeBlocks } = maskFencedCodeBlocks(text);
 
   const lines = textWithoutCode.split('\n');
   let changed = false;
@@ -676,11 +869,8 @@ export function fixOrphanedNestedIndentation(text: string): { result: string; ch
     }
   }
 
-  let result = lines.join('\n');
   // 還原程式碼區塊
-  result = result.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, idx) => codeBlocks[parseInt(idx, 10)]);
-
-  return { result, changed };
+  return { result: restoreFencedCodeBlocks(lines.join('\n'), codeBlocks), changed };
 }
 
 /**
@@ -694,12 +884,8 @@ export function fixOrphanedNestedIndentation(text: string): { result: string; ch
  * @returns 轉換後的文字內容
  */
 export function fixMathSymbols(text: string): string {
-  // 保護多行程式碼區塊與行內程式碼，避免取代程式碼內容
-  const codeSpans: string[] = [];
-  const textWithoutCode = text.replace(/(```[\s\S]*?```|`[^`\r\n]+`)/g, (match) => {
-    codeSpans.push(match);
-    return `\x00CODE_${codeSpans.length - 1}\x00`;
-  });
+  // 保護多行圍欄程式碼區塊與行內程式碼，避免取代程式碼內容
+  const { maskedText: textWithoutCode, restore } = maskCodeBlocksAndInlineCode(text);
 
   let result = textWithoutCode;
 
@@ -741,9 +927,8 @@ export function fixMathSymbols(text: string): string {
     .replace(/(?<![\\a-zA-Z])\\times(?![a-zA-Z])/g, '×')
     .replace(/(?<![\\a-zA-Z])\\div(?![a-zA-Z])/g, '÷');
 
-  // 還原程式碼區塊
-  result = result.replace(/\x00CODE_(\d+)\x00/g, (_, idx) => codeSpans[parseInt(idx, 10)]);
-  return result;
+  // 還原程式碼區塊與行內程式碼
+  return restore(result);
 }
 
 /**
@@ -790,7 +975,7 @@ function findAsteriskRuns(text: string): { index: number; length: number }[] {
  * @returns 若行首星號屬於成對斜體語法則回傳 true，否則回傳 false
  */
 function isStartsWithItalicAsterisk(line: string): boolean {
-  const withoutInlineCode = line.replace(/(`+)([\s\S]*?)\1/g, (m) => 'a'.repeat(m.length));
+  const withoutInlineCode = replaceInlineCodeSpansInLine(line, (sp) => 'a'.repeat(sp.raw.length));
   const runs = findAsteriskRuns(withoutInlineCode);
   if (runs.length < 2 || runs[0].length !== 1) return false;
 
@@ -842,10 +1027,10 @@ function fixBoldInLine(line: string): string {
   // 若該行為 Markdown 水平分隔線（如 *** 或 * * *），直接保留不更動
   if (/^\s*(\*\s*){3,}$/.test(line)) return line;
 
-  // 保護行內程式碼區塊（`...`），避免更改程式碼內容中的星號
+  // 保護行內程式碼區塊（CommonMark §6.1 極大反引號匹配），避免更改程式碼內容中的星號
   const codeSpans: string[] = [];
-  const textWithoutCode = line.replace(/(`+)([\s\S]*?)\1/g, (match) => {
-    codeSpans.push(match);
+  const textWithoutCode = replaceInlineCodeSpansInLine(line, (span) => {
+    codeSpans.push(span.raw);
     return `\x00CODE_${codeSpans.length - 1}\x00`;
   });
 
@@ -973,7 +1158,9 @@ function fixBoldInLine(line: string): string {
  * @returns 修正粗體排版後的文字內容
  */
 export function fixBoldFormatting(text: string): string {
-  return text.split('\n').map(fixBoldInLine).join('\n');
+  const { maskedText, blocks } = maskFencedCodeBlocks(text);
+  const fixed = maskedText.split('\n').map(fixBoldInLine).join('\n');
+  return restoreFencedCodeBlocks(fixed, blocks);
 }
 
 /**
@@ -986,7 +1173,8 @@ export function fixBoldFormatting(text: string): string {
  * @returns 包含修復後內容與修復表格總數之物件
  */
 function repairMarkdownTables(content: string): { result: string; fixedCount: number } {
-  const lines = content.split('\n');
+  const { maskedText, blocks: fencedBlocks } = maskFencedCodeBlocks(content);
+  const lines = maskedText.split('\n');
   const outputLines: string[] = [];
   let i = 0;
   let fixedTables = 0;
@@ -1263,7 +1451,7 @@ function repairMarkdownTables(content: string): { result: string; fixedCount: nu
   }
 
   return {
-    result: outputLines.join('\n'),
+    result: restoreFencedCodeBlocks(outputLines.join('\n'), fencedBlocks),
     fixedCount: fixedTables,
   };
 }
@@ -1315,7 +1503,15 @@ function isTableSeparator(line: string): boolean {
  * @returns 若符合表格資料行特徵則回傳 true，否則回傳 false
  */
 function isPotentialTableRow(line: string): boolean {
-  if (line.startsWith('#') || line.startsWith('```') || line.startsWith('>')) return false;
+  if (
+    line.startsWith('#') ||
+    line.startsWith('```') ||
+    line.startsWith('~~~') ||
+    line.startsWith('\x00FENCED_') ||
+    line.startsWith('>')
+  ) {
+    return false;
+  }
   // 必須包含至少一個管線符號且移除管線後包含實質文字
   return line.includes('|') && line.replace(/\|/g, '').trim().length > 0;
 }
@@ -1338,8 +1534,15 @@ function isHeaderOrHeading(line: string): boolean {
  */
 function isBlockBoundary(line: string): boolean {
   const trimmed = line.trim();
-  // 程式碼區塊開閉標籤或引用區塊標記
-  if (trimmed.startsWith('```') || trimmed.startsWith('>')) return true;
+  // 程式碼區塊開閉標籤（含遮罩佔位符）或引用區塊標記
+  if (
+    trimmed.startsWith('```') ||
+    trimmed.startsWith('~~~') ||
+    /^\x00FENCED_\d+\x00$/.test(trimmed) ||
+    trimmed.startsWith('>')
+  ) {
+    return true;
+  }
   // 水平分隔線標記（如 ***, ---, ___）
   if (/^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) return true;
   // 清單標記且不含管線符號
@@ -1450,15 +1653,15 @@ function mergeCellContent(prev: string, next: string): string {
  * @returns 儲存格字串陣列
  */
 function splitTableCells(line: string): string[] {
-  // 保護行內程式碼區塊（`...`），避免更改程式碼內容中的管線符號
+  // 保護行內程式碼區塊（CommonMark §6.1 極大反引號匹配），避免更改程式碼內容中的管線符號
   const codeSpans: string[] = [];
-  let protectedLine = line.replace(/(`+)([\s\S]*?)\1/g, (match) => {
-    codeSpans.push(match);
+  let protectedLine = replaceInlineCodeSpansInLine(line, (span) => {
+    codeSpans.push(span.raw);
     return `\x00CODE_${codeSpans.length - 1}\x00`;
   });
 
-  // 保護逸出之管線符號 \|
-  protectedLine = protectedLine.replace(/\\\|/g, '\x00ESCAPED_PIPE\x00');
+  // 僅保護奇數反斜線逸出之管線符號（如 \|），偶數反斜線（如 \\|）保留為真實分欄邊界
+  protectedLine = protectedLine.replace(/(?<!\\)((?:\\\\)*)\\\|/g, '$1\x00ESCAPED_PIPE\x00');
 
   let trimmed = protectedLine.trim();
 

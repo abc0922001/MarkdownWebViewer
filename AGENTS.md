@@ -183,16 +183,17 @@ MarkdownWebViewer/
    * 當父清單項以冒號（`:` 或 `：`）結尾，或整行內容為純粗體標題（`* **標題**`、`1. **標題**`，且下方緊鄰非純粗體子項）時，依 **CommonMark §5.2** 父項標記寬度動態計算子清單最小縮排空格數（`marker.length + effectivePostSpaces`）：無序父項（`* ` / `- ` / `+ `）補 `2` 格、單數有序父項（`1. ` / `1) `）補 `3` 格、雙位數有序父項（`10. `）補 `4` 格。
    * 內建 7 大防線：線性 `ActiveParentGroup` 狀態機維護連續子項目群組、遇新父項目重置同級、外層有序清單同級續號防護（無空行時 `1. -> 2.` 或無序子清單後出現有序標記不誤縮排）、平行純粗體清單不縮排、Lazy Continuation 非清單行與水平分隔線（`* * *`）中斷、表格與反引號／波浪號圍欄程式碼隔離、已達 `>= childIndent` 直接跳過之冪等守衛（並可自動補正 `1.` 下僅縮排 `2` 格之不足縮排）。
 9. **粗體標記排版與 CommonMark Flanking 修復 (`fixBoldFormatting` / `fixBoldInLine`)**：
-   * 略過水平分隔線（`***`）並遮罩行內程式碼；清除四星號空粗體（`****`）與內部全空白粗體（`** **`）。
+   * 先以 `maskFencedCodeBlocks` 保護多行圍欄程式碼區塊（避免誤改 Python `a ** 2` 等運算子），略過水平分隔線（`***`）並透過 `replaceInlineCodeSpansInLine` 遮罩行內程式碼；清除四星號空粗體（`****`）與內部全空白粗體（`** **`）。
    * 將粗體內側首尾空白移至粗體外側；於純英數技術名詞粗體與 CJK 中文字元交界處自動補齊半形空格。
    * **CommonMark §6.2 Flanking 合規性修補**：對齊 `markdown-it` 將 `\p{P}` 與 `\p{S}`（含反引號 `` ` ``、`+`、`$` 等符號）納入標點判定，並先還原行內程式碼佔位符；當粗體內容以標點／符號開頭且緊鄰前方的 CJK/英數字元，或以標點／符號結尾且緊鄰後方的 CJK/英數字元時，自動於外側補齊空格（如 `了 **「引號粗體」** 是`、`` 選擇 **`Apply`** 是 ``），解決 `markdown-it` 因不滿足 Left/Right-Flanking 條件而不渲染粗體的問題。
-10. **Markdown 表格智慧修復 (`repairMarkdownTables`)**：
-   * 剔除孤立管線行（如單獨一行的 `|`）；探查標頭與分隔線（`|---|---|`）欄位數，自動剔除表格內部夾雜的空行，將跨行斷裂的儲存格縫合回同一列，並為缺失首尾管線的資料行補齊 `| ` 與 ` |`。
+10. **Markdown 表格智慧修復 (`repairMarkdownTables` / `splitTableCells`)**：
+    * 入口先透過 `maskFencedCodeBlocks` 遮罩多行圍欄程式碼區塊並於區塊邊界排除 `~~~` 與 `\x00FENCED_`；`splitTableCells` 改採 CommonMark §6.1 `replaceInlineCodeSpansInLine` 極大反引號匹配保護行內程式碼（避免 `` ` ``` ` `` 誤吞欄位管線 `|`）並僅遮罩奇數反斜線逸出管線 `\|`。
+    * 剔除孤立管線行（如單獨一行的 `|`）；探查標頭與分隔線（`|---|---|`）欄位數，自動剔除表格內部夾雜的空行，將跨行斷裂的儲存格縫合回同一列，並為缺失首尾管線的資料行補齊 `| ` 與 ` |`。
 11. **標題、清單與核取方塊空格校正（含 Issue #19 斜體防護）**：
-    * 遮罩多行程式碼區塊後，將 `#標題` 修補為 `# 標題`；將 `1.項目` 修補為 `1. 項目`；將 `-[]`、`-[x]` 標準化為 `- [ ] `、`- [x] `。
-    * **單星號斜體誤判防禦 (`isStartsWithItalicAsterisk`, Issue #19)**：當行首為 `*文字` 時，先檢查該行首單星號是否與同行後續的奇數星號構成合法 CommonMark 閉合斜體（如 `*斜體標題*：說明`）。若是合法斜體則原樣保留，絕不可誤插空格拆成無序清單 `* 斜體標題*：說明`。
+    * 透過 `maskFencedCodeBlocks` 遮罩多行程式碼區塊後，將 `#標題` 修補為 `# 標題`；將 `1.項目` 修補為 `1. 項目`；將 `-[]`、`-[x]` 標準化為 `- [ ] `、`- [x] `。
+    * **單星號斜體誤判防禦 (`isStartsWithItalicAsterisk`, Issue #19)**：當行首為 `*文字` 時，先透過 `replaceInlineCodeSpansInLine` 遮罩行內程式碼，再檢查該行首單星號是否與同行後續的奇數星號構成合法 CommonMark 閉合斜體（如 `*斜體標題*：說明`）。若是合法斜體則原樣保留，絕不可誤插空格拆成無序清單 `* 斜體標題*：說明`。
 12. **未閉合程式碼區塊補齊與連續空行壓縮**：
-    * 若全文行首 ` ``` ` 出現次數為奇數，自動於文末補齊 `\n```\n`；將 3 個以上連續換行（`\n{3,}`）壓縮為標準雙換行（`\n\n`）。
+    * 透過 `maskFencedCodeBlocks(text).unclosedFence` 依 CommonMark §4.5 判定文末是否存在未閉合圍欄，若存在則自動補齊對應字元與長度之閉合標記（如 ```` ``` ````、`~~~` 或 ```` ```` ````）；最後將 3 個以上連續換行（`\n{3,}`）壓縮為標準雙換行（`\n\n`）。
 
 ### 5. 版面狀態機、雙欄拖曳與雙向捲動同步 (`src/layout/`)
 * **三態版面與閱讀模式狀態機 (`src/layout/switcher.ts`)**：
@@ -247,6 +248,7 @@ MarkdownWebViewer/
    * **Issue #18（粗體包裹超連結之星號錯位）**：Gemini 複製含有超連結的粗體段落時，常把閉合 `**` 塞進最後一個超連結的方括號內（如 `[Notesnook**](url)`）。`fixMisplacedBoldLinks` 會根據前後未配對星號奇偶數精準將星號移出方括號外，且絕不誤動合法的內部粗體（如 `[**完整粗體**](url)`）。
    * **Issue #19（行首單星號斜體遭誤判為無序清單）**：修復 `-項目` 補空格時，若遇到 `*斜體*` 開頭之段落，必須透過 `isStartsWithItalicAsterisk` 檢查 CommonMark 閉合性，防止將斜體拆壞為清單。
    * **Issue #20（粗體包裹行內程式碼之星號錯位與反引號邊界渲染）**：Gemini 複製含有行內反引號程式碼（`` `...` ``）的粗體段落時，常把閉合或開啟 `**` 塞進反引號內側（如 `` **絕對不要點選 `Wipe data/factory reset**` ``）。`fixMisplacedBoldInlineCode` 會先透過堆疊配對確認行外確實存在未配對粗體標記後才將星號移出反引號外，絕不誤傷合法的 `` `char**` ``、`` `src/**` ``、`` `**kwargs` `` 與 `` `**粗體**` ``；同時 `fixBoldInLine` 將 `\p{S}`（含 `` ` ``）納入 CommonMark 標點判定以補齊 CJK 交界空格。
+   * **多反引號行內程式碼與圍欄遮罩邊界防線（CommonMark §6.1 / §4.5）**：**踩坑紀錄**：舊版正則 `/(`+)([\s\S]*?)\1/g` 未驗證極大連續反引號邊界，當表格同一列出現兩個 `` ` ``` ` ``（如 `README.md`「標題、清單與待辦語法」列）時，會提前咬住第一個內層反引號並把剩餘 `` `` `` 跨欄匹配到下一個 `` ` ``` ` ``，連帶遮罩欄位管線 `|` 並導致 `repairMarkdownTables` 誤併下一列。現已統一收斂為 `scanInlineCodeSpansInLine`（O(N) 極大反引號線性掃描、區段外 `\` 逸出跳過、區段內反斜線純字面）、`maskFencedCodeBlocks`（行首圍欄狀態機、反引號資訊字串不含反引號、支援未閉合圍欄對應標記補齊）與 `maskCodeBlocksAndInlineCode`，並於 `splitTableCells` 以 `/(?<!\\)((?:\\\\)*)\\\|/g` 區分 `\|` 與 `\\|`。
    * **鐵律**：任何對 `formatter.ts` 的修改，都必須在 `src/utils/formatter.test.ts` 新增對應回歸測試，且必須同時驗證**單次修復正確性**與**二次執行冪等性（Idempotency）**。
 3. **GitHub 風格數學公式擴充（Issue #21、Issue #22）**：
    * **Issue #21（圍欄式 ```` ```math ```` 區塊與長公式防截斷）**：`md.renderer.rules.fence` 僅攔截大小寫不敏感之 `math` 圍欄並共用 `renderMathBlockHtml`，保留 `latex` / `tex` 走 Highlight.js 高亮；`.katex-display-wrapper`（`preview.css` 與 `html-exporter.ts`）改以子節點 `.katex-math-block { margin: 0 auto; }` 取代 Flexbox `justify-content: center`，確保超寬公式可自左緣完整水平捲動不截斷。
