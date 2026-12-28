@@ -1,0 +1,143 @@
+/* 文件主題：出版襯線 (editorial) — 全襯線長文、寬鬆行高、38ic 精讀版心 */
+
+[data-doc-theme="editorial"] {
+  --doc-color-scheme: light;
+  --doc-bg: #FFFCF7;
+  --doc-surface: #F7F2E9;
+  --doc-surface-elevated: #EFE8DB;
+  --doc-fg: #221E1A;
+  --doc-heading-fg: #1A1612;
+  --doc-fg-secondary: #5A5248;
+  --doc-fg-tertiary: #665E53;
+  --doc-border: #E0D8C8;
+  --doc-border-strong: #8A7F6E;
+  --doc-accent: #7A3E2E;
+  --doc-accent-line: #7A3E2E;
+  --doc-link: #7A3E2E;
+  --doc-link-underline: color-mix(in srgb, #7A3E2E 60%, transparent);
+  --doc-selection-bg: rgba(122, 62, 46, 0.16);
+  --doc-shadow-sm: none;
+
+  /* 全襯線排版與 38ic 版心 */
+  --doc-font-body: "STIX Two Text", "Noto Serif TC", Georgia, serif;
+  --doc-font-heading: "STIX Two Text", "Noto Serif TC", Georgia, serif;
+  --doc-font-mono: "Intel One Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doc-font-size: 17px;
+  --doc-reading-tablet-size: 16px;
+  --doc-reading-mobile-size: 15px;
+  --doc-line-height: 1.92;
+  --doc-reading-mobile-line-height: 1.8;
+  --doc-body-weight: 400;
+  --doc-heading-weight: 700;
+  --doc-heading-tracking: -0.015em;
+  --doc-prose-measure: 38ic;
+  --doc-h1-border: 1px solid #C9C0B1;
+  --doc-h2-border: none;
+
+  /* 不裝箱出版引言 */
+  --doc-quote-bg: transparent;
+  --doc-quote-fg: #5A5248;
+  --doc-quote-border: 2px solid #7A3E2E;
+  --doc-quote-padding: 0.2em 0 0.2em 1.35em;
+  --doc-quote-radius: 0;
+  --doc-quote-font-style: italic;
+
+  /* 書刊橫線表格 */
+  --doc-table-bg: transparent;
+  --doc-table-header-bg: #F7F2E9;
+  --doc-table-stripe: transparent;
+  --doc-table-hover: rgba(122, 62, 46, 0.04);
+  --doc-table-outer-border: none;
+  --doc-table-cell-v-border: none;
+  --doc-table-cell-h-border: 1px solid #E6DEC8;
+  --doc-table-header-border: 1.5px solid #5A5248;
+  --doc-table-last-row-border: 1px solid #C9C0B1;
+  --doc-table-radius: 0;
+
+  /* 程式碼與區塊 */
+  --doc-code-bg: #F5EFE6;
+  --doc-code-fg: #3A3229;
+  --doc-code-border: none;
+  --doc-pre-bg: #F7F2E9;
+  --doc-pre-fg: #221E1A;
+  --doc-pre-border: 1px solid #E0D8C8;
+  --doc-pre-radius: 4px;
+
+  --doc-mermaid-bg: #F7F2E9;
+  --doc-mermaid-border: 1px solid #E0D8C8;
+  --doc-mermaid-border-hover: #8A7F6E;
+  --doc-mermaid-radius: 4px;
+
+  --doc-katex-bg: transparent;
+  --doc-katex-border: 1px solid transparent;
+  --doc-katex-border-hover: #E0D8C8;
+  --doc-katex-radius: 4px;
+
+  --doc-error-fg: #8E2424;
+  --doc-error-bg: #F9ECEC;
+  --doc-error-border: 1px solid #D4A1A1;
+
+  /* Highlight.js (WCAG AA on #F7F2E9) */
+  --doc-hljs-keyword: #7A3E2E;
+  --doc-hljs-string: #2D5F3D;
+  --doc-hljs-comment: #665E53;
+  --doc-hljs-number: #29527A;
+  --doc-hljs-variable: #221E1A;
+  --doc-hljs-title: #5D3C7A;
+  --doc-hljs-symbol: #824B12;
+
+  /* GFM Alerts */
+  --doc-alert-radius: 0;
+  --doc-alert-border-width: 2px;
+  --doc-alert-note-fg: #2F4F6F;
+  --doc-alert-note-bg: #F1F4F7;
+  --doc-alert-note-border: #3B6086;
+  --doc-alert-tip-fg: #2D5F3D;
+  --doc-alert-tip-bg: #EFF5F0;
+  --doc-alert-tip-border: #3C7A50;
+  --doc-alert-important-fg: #5D3C7A;
+  --doc-alert-important-bg: #F5F0F7;
+  --doc-alert-important-border: #6F4A91;
+  --doc-alert-warning-fg: #7A4B10;
+  --doc-alert-warning-bg: #FBF4E7;
+  --doc-alert-warning-border: #96611E;
+  --doc-alert-caution-fg: #8E2424;
+  --doc-alert-caution-bg: #F9ECEC;
+  --doc-alert-caution-border: #A83232;
+
+  /* Scrollbars */
+  --doc-scrollbar-thumb: #8A7F6E;
+  --doc-scrollbar-thumb-hover: #5A5248;
+
+  /* Ondine & Official Mermaid 13 CSS Variables */
+  --ondine-bg: #F7F2E9;
+  --ondine-fg: #221E1A;
+  --ondine-surface: #FFFCF7;
+  --ondine-surface-alt: rgba(122, 62, 46, 0.08);
+  --ondine-border: #7A3E2E;
+  --ondine-line: #5A5248;
+  --ondine-muted: #5A5248;
+  --ondine-accent: #7A3E2E;
+  --ondine-critical: #8E2424;
+
+  --mermaid-background: #F7F2E9;
+  --mermaid-primaryColor: #F5EAE4;
+  --mermaid-primaryTextColor: #221E1A;
+  --mermaid-primaryBorderColor: #7A3E2E;
+  --mermaid-lineColor: #5A5248;
+  --mermaid-secondaryColor: #EFE8DB;
+  --mermaid-tertiaryColor: #FFFCF7;
+  --mermaid-textColor: #221E1A;
+  --mermaid-mainBkg: #FFFCF7;
+  --mermaid-nodeBorder: #7A3E2E;
+  --mermaid-nodeTextColor: #221E1A;
+  --mermaid-titleColor: #1A1612;
+  --mermaid-clusterBkg: #EFE8DB;
+  --mermaid-clusterBorder: #8A7F6E;
+  --mermaid-edgeLabelBackground: #F7F2E9;
+  --mermaid-actorBkg: #FFFCF7;
+  --mermaid-actorBorder: #7A3E2E;
+  --mermaid-noteBkgColor: #F5EAE4;
+  --mermaid-noteTextColor: #221E1A;
+  --mermaid-noteBorderColor: #7A3E2E;
+}

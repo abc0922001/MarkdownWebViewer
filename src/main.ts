@@ -28,13 +28,18 @@ import { PaneResizer } from './layout/resizer';
 import { SyncScrollManager } from './layout/sync-scroll';
 import { MarkdownEditor } from './editor/codemirror';
 import { exportMarkdown } from './exporter/md-exporter';
-import { exportHtml } from './exporter/html-exporter';
 import { exportPdf } from './exporter/pdf-exporter';
 import { SAMPLE_MARKDOWN } from './utils/sample';
 import { debounce } from './utils/debounce';
 import { showToast } from './utils/toast';
 import { fixMarkdownFormatting } from './utils/formatter';
 import { initVersionBadge } from './utils/version';
+import {
+  awaitActiveThemeSnapshot,
+  getActiveThemePolarity,
+  getActiveThemeSnapshot,
+  initDocThemeUI,
+} from './themes/manager';
 
 /**
  * 應用程式進入點，於 DOMContentLoaded 完成後初始化全站介面與各功能模組。
@@ -156,11 +161,14 @@ document.addEventListener('DOMContentLoaded', () => {
         katexSuccess = await renderKatexMath(previewContent);
       }
 
-      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表
+      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表（傳入當前文件主題實際極性）
       let mermaidSuccess = true;
       if (previewContent.querySelector('.mermaid-diagram')) {
         const { renderMermaidDiagrams } = await import('./renderer/mermaid');
-        mermaidSuccess = await renderMermaidDiagrams(previewContent, currentTheme);
+        mermaidSuccess = await renderMermaidDiagrams(
+          previewContent,
+          getActiveThemePolarity(currentTheme)
+        );
       }
       setRenderState((mermaidSuccess && katexSuccess) ? 'synced' : 'error');
     } catch (err) {
@@ -180,6 +188,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 初始化版面切換器與分隔條拖曳調整器
   const layoutSwitcher = new LayoutSwitcher();
   new PaneResizer();
+
+  // 初始化文件主題選擇器與按需載入管理器（與介面明暗 Alt+T 完全解耦）
+  const docThemeUI = initDocThemeUI(layoutSwitcher);
 
   // 初始化版本徽章與快取檢查事件監聽
   initVersionBadge();
@@ -302,7 +313,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /**
-   * 切換淺色與深色主題，同步重繪 CodeMirror、Mermaid 與介面圖示。
+   * 切換介面淺色與深色（Alt+T）：僅控制工具列、編輯器與「預設」文件主題。
+   * 已選擇其他具固有明暗之文件主題時，不變更其主題樣式或重新繪製圖表。
    */
   const toggleTheme = () => {
     currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -312,20 +324,22 @@ document.addEventListener('DOMContentLoaded', () => {
       metaThemeColor.content = currentTheme === 'light' ? '#FFFFFF' : '#0F1011';
     }
     if (editorInstance) editorInstance.setTheme(currentTheme);
-    import('./renderer/mermaid').then(({ setMermaidTheme }) => setMermaidTheme(currentTheme));
 
     if (currentTheme === 'light') {
       themeIconMoon.style.display = 'none';
       themeIconSun.style.display = 'block';
-      showToast('☀️ 已切換為淺色主題', 'info');
+      showToast('已切換介面為淺色模式', 'info');
     } else {
       themeIconMoon.style.display = 'block';
       themeIconSun.style.display = 'none';
-      showToast('🌙 已切換為深色主題', 'info');
+      showToast('已切換介面為深色模式', 'info');
     }
 
-    // 重新渲染以更新 Mermaid 向量樣式與語法顏色
-    doRender(getEditorValue());
+    // 僅在「預設」文件主題時同步預覽圖表極性與重繪；其餘主題自帶明暗、不受 Alt+T 影響
+    if (getActiveThemeSnapshot().id === 'default') {
+      import('./renderer/mermaid').then(({ setMermaidTheme }) => setMermaidTheme(currentTheme));
+      doRender(getEditorValue());
+    }
   };
 
   btnThemeToggle.addEventListener('click', toggleTheme);
@@ -417,6 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnExportDropdown.setAttribute('aria-expanded', String(isOpen));
     if (isOpen) {
       layoutSwitcher.closeReadingModeMenu();
+      docThemeUI.closeMenu(false);
     }
   });
 
@@ -452,8 +467,20 @@ document.addEventListener('DOMContentLoaded', () => {
         exportMarkdown(getEditorValue(), filename);
         showToast('已成功匯出 Markdown 檔案', 'success');
       } else if (type === 'html') {
-        exportHtml(previewContent, filename, currentTheme);
-        showToast('已成功匯出獨立 HTML 檔案', 'success');
+        try {
+          const [snapshot, { exportHtml }] = await Promise.all([
+            awaitActiveThemeSnapshot(),
+            import('./exporter/html-exporter'),
+          ]);
+          exportHtml(previewContent, filename, {
+            chromeTheme: currentTheme,
+            snapshot,
+          });
+          showToast('已成功匯出獨立 HTML 檔案', 'success');
+        } catch (err) {
+          console.error('[HTML Export Error]', err);
+          showToast('匯出 HTML 失敗：樣式萃取異常', 'error');
+        }
       } else if (type === 'pdf') {
         // 若處於純編輯模式，切換為雙欄以確保列印預覽區域正確呈現在 DOM 樹中
         const currentMode = layoutSwitcher.getMode();
@@ -492,10 +519,14 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('正在產生 3x 高解析長圖...', 'info', 3000);
 
         try {
-          const { exportPng } = await import('./exporter/png-exporter');
+          const [snapshot, { exportPng }] = await Promise.all([
+            awaitActiveThemeSnapshot(),
+            import('./exporter/png-exporter'),
+          ]);
           await exportPng(previewContent, {
             title: filename,
             theme: currentTheme,
+            snapshot,
             width,
             pixelRatio: 3,
           });

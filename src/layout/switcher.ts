@@ -189,6 +189,10 @@ export class LayoutSwitcher {
         if (exportMenu && !exportMenu.hidden) {
           return;
         }
+        const docThemeMenu = document.getElementById('doc-theme-menu');
+        if (docThemeMenu && !docThemeMenu.hidden) {
+          return;
+        }
         if (this.readingModeMenu && !this.readingModeMenu.hidden) {
           e.preventDefault();
           this.closeReadingModeMenu();
@@ -224,6 +228,10 @@ export class LayoutSwitcher {
         }
         const readingMenu = document.getElementById('reading-mode-menu');
         if (readingMenu && !readingMenu.hidden) {
+          return;
+        }
+        const docThemeMenu = document.getElementById('doc-theme-menu');
+        if (docThemeMenu && !docThemeMenu.hidden) {
           return;
         }
         if (appHeader && appHeader.matches(':hover')) {
@@ -348,11 +356,17 @@ export class LayoutSwitcher {
     if (!this.readingModeMenu || !this.readingModeWrapper || !this.btnReadingModeDropdown) return;
     const isClosed = this.readingModeMenu.hidden;
     if (isClosed) {
-      // 關閉匯出選單避免重疊
+      // 關閉其他下拉選單避免重疊
       const exportMenu = document.getElementById('export-menu');
       const exportWrapper = document.getElementById('btn-export-dropdown')?.closest('.dropdown-wrapper');
       if (exportMenu) exportMenu.hidden = true;
       if (exportWrapper) exportWrapper.classList.remove('open');
+      const docThemeMenu = document.getElementById('doc-theme-menu');
+      const docThemeWrapper = document.getElementById('doc-theme-dropdown-wrapper');
+      const docThemeBtn = document.getElementById('btn-doc-theme-dropdown');
+      if (docThemeMenu) docThemeMenu.hidden = true;
+      if (docThemeWrapper) docThemeWrapper.classList.remove('open');
+      if (docThemeBtn) docThemeBtn.setAttribute('aria-expanded', 'false');
 
       this.readingModeMenu.hidden = false;
       this.readingModeWrapper.classList.add('open');

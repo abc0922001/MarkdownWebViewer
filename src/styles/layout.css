@@ -408,7 +408,61 @@
   max-width: 260px;
 }
 
-/* 僅在純瀏覽模式下顯示閱讀視圖切換下拉選單與專注閱讀模式按鈕 */
+/* 純編輯模式下隱藏文件主題選擇器（預覽不可見） */
+.app-root[data-layout="editor"] .doc-theme-dropdown-wrapper {
+  display: none;
+}
+
+/* 文件主題按鈕樣式（與太陽／月亮介面明暗按鈕明確區分） */
+.doc-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.doc-theme-btn:hover {
+  color: var(--text-primary);
+}
+
+.doc-theme-btn svg {
+  flex-shrink: 0;
+}
+
+.doc-theme-btn .doc-theme-text {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-theme-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-strong);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .doc-theme-spinner {
+    animation: doc-theme-spin 0.7s linear infinite;
+  }
+}
+
+@keyframes doc-theme-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 僅在純瀏覽模式下顯示閱讀視圖切換下拉選單與專注閱讀模式按鈕（提高選擇器權重避免遭 dropdown.css 覆蓋） */
+.app-root:not([data-layout="preview"]) .reading-mode-dropdown-wrapper,
 .reading-mode-dropdown-wrapper,
 .zen-toggle-btn {
   display: none;
@@ -630,6 +684,10 @@
   .doc-title-input:focus {
     width: 150px;
   }
+
+  .doc-theme-btn .doc-theme-text {
+    display: none;
+  }
 }
 
 /* 行動裝置斷點 (<= 768px，特別支援 20:9 等長型高解析手機) */
@@ -746,6 +804,15 @@
 
   .header-controls .theme-toggle-btn {
     padding: 4px 7px;
+  }
+
+  .header-controls .doc-theme-btn {
+    padding: 4px 7px;
+  }
+
+  .header-controls .doc-theme-btn .doc-theme-text,
+  .header-controls .doc-theme-btn .chevron-icon {
+    display: none;
   }
 
   /* 工作區在手機直向採上下堆疊或全螢幕單面板，杜絕左右 50% 擠壓破版 */

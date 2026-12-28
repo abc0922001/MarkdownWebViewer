@@ -1,4 +1,6 @@
-/* PDF / Print Media Stylesheet */
+/* PDF / Print Media Stylesheet (Single Source of Truth) */
+/* 保留當前文件主題之排版結構（字體家族、標題相對比例、行高、只留橫線表格、不裝箱引用） */
+/* 僅強制覆寫顏色 token 為白底高對比深字，確保包含「夜讀」在內的所有主題列印皆清晰易讀 */
 
 @media print {
   @page {
@@ -6,7 +8,81 @@
     size: auto;
   }
 
-  html, body {
+  html,
+  body,
+  .preview-scroll-container,
+  .markdown-body,
+  [data-doc-theme] {
+    --doc-color-scheme: light !important;
+    --doc-bg: #FFFFFF !important;
+    --doc-surface: #F8FAFC !important;
+    --doc-surface-elevated: #F1F5F9 !important;
+    --doc-fg: #111827 !important;
+    --doc-heading-fg: #0F172A !important;
+    --doc-fg-secondary: #334155 !important;
+    --doc-fg-tertiary: #475569 !important;
+    --doc-border: #CBD5E1 !important;
+    --doc-border-strong: #64748B !important;
+    --doc-accent: #1E293B !important;
+    --doc-accent-line: #475569 !important;
+    --doc-link: #1E3A8A !important;
+    --doc-link-underline: #475569 !important;
+    --doc-selection-bg: rgba(0, 0, 0, 0.08) !important;
+    --doc-shadow-sm: none !important;
+
+    --doc-quote-bg: transparent !important;
+    --doc-quote-fg: #334155 !important;
+
+    --doc-table-bg: #FFFFFF !important;
+    --doc-table-header-bg: #F1F5F9 !important;
+    --doc-table-stripe: rgba(0, 0, 0, 0.025) !important;
+    --doc-table-hover: transparent !important;
+
+    --doc-code-bg: #F1F5F9 !important;
+    --doc-code-fg: #0F172A !important;
+    --doc-pre-bg: #F8FAFC !important;
+    --doc-pre-fg: #0F172A !important;
+
+    --doc-mermaid-bg: #FAFAFA !important;
+    --doc-katex-bg: #FAFAFA !important;
+
+    --doc-error-fg: #991B1B !important;
+    --doc-error-bg: #FEF2F2 !important;
+
+    /* Highlight.js 高對比白底列印色票 */
+    --doc-hljs-keyword: #991B1B !important;
+    --doc-hljs-string: #166534 !important;
+    --doc-hljs-comment: #475569 !important;
+    --doc-hljs-number: #1E40AF !important;
+    --doc-hljs-variable: #0F172A !important;
+    --doc-hljs-title: #5B21B6 !important;
+    --doc-hljs-symbol: #92400E !important;
+
+    /* GFM Alerts 高對比白底列印色票 */
+    --doc-alert-note-fg: #1E3A8A !important;
+    --doc-alert-note-bg: #EFF6FF !important;
+    --doc-alert-note-border: #1D4ED8 !important;
+    --doc-alert-tip-fg: #14532D !important;
+    --doc-alert-tip-bg: #F0FDF4 !important;
+    --doc-alert-tip-border: #15803D !important;
+    --doc-alert-important-fg: #581C87 !important;
+    --doc-alert-important-bg: #FAF5FF !important;
+    --doc-alert-important-border: #7E22CE !important;
+    --doc-alert-warning-fg: #78350F !important;
+    --doc-alert-warning-bg: #FFFBEB !important;
+    --doc-alert-warning-border: #B45309 !important;
+    --doc-alert-caution-fg: #7F1D1D !important;
+    --doc-alert-caution-bg: #FEF2F2 !important;
+    --doc-alert-caution-border: #B91C1C !important;
+
+    --doc-scrollbar-thumb: #94A3B8 !important;
+    --doc-scrollbar-thumb-hover: #64748B !important;
+
+    color-scheme: light !important;
+  }
+
+  html,
+  body {
     background-color: #FFFFFF !important;
     color: #111827 !important;
     font-size: 11pt !important;
@@ -15,7 +91,7 @@
     width: 100% !important;
   }
 
-  /* Hide app interface chrome */
+  /* 隱藏應用程式介面外框 */
   .app-header,
   .app-statusbar,
   .editor-pane,
@@ -37,7 +113,7 @@
     width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
-    background: transparent !important;
+    background: #FFFFFF !important;
     border: none !important;
   }
 
@@ -45,9 +121,9 @@
     max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+    background: #FFFFFF !important;
     color: #111827 !important;
     font-size: 11pt !important;
-    font-weight: 400 !important;
     text-autospace: normal;
     text-spacing-trim: normal;
   }
@@ -69,24 +145,22 @@
   .markdown-body h5,
   .markdown-body h6 {
     color: #0F172A !important;
-    border-bottom-color: #E2E8F0 !important;
+    border-bottom-color: #CBD5E1 !important;
     page-break-after: avoid;
     break-after: avoid;
   }
 
   .markdown-body p,
   .markdown-body li {
-    color: #1E293B !important;
+    color: #111827 !important;
   }
 
   .markdown-body hr {
-    background-color: #E2E8F0 !important;
+    background-color: #CBD5E1 !important;
   }
 
   .markdown-body blockquote {
-    background: #F8FAFC !important;
-    color: #475569 !important;
-    border-left-color: #6366F1 !important;
+    border-left-color: #475569 !important;
     page-break-inside: avoid;
     break-inside: avoid;
   }
@@ -94,51 +168,43 @@
   .markdown-body .table-wrapper {
     overflow: visible !important;
     border-color: #CBD5E1 !important;
-    background: #FFFFFF !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 
   .markdown-body table {
     border-color: #CBD5E1 !important;
-    background: #FFFFFF !important;
     page-break-inside: avoid;
     break-inside: avoid;
   }
 
   .markdown-body th,
   .markdown-body td {
-    border-color: #E2E8F0 !important;
-    color: #1E293B !important;
+    border-color: #CBD5E1 !important;
     white-space: normal !important;
     overflow-wrap: break-word !important;
   }
 
-  .markdown-body th {
-    background-color: #F1F5F9 !important;
-    color: #0F172A !important;
+  .markdown-body thead th {
+    border-bottom-color: #64748B !important;
   }
 
-  .markdown-body code:not(pre code) {
-    background-color: #F1F5F9 !important;
-    border-color: #E2E8F0 !important;
-    color: #0F172A !important;
+  .markdown-body code:not(pre code),
+  .markdown-body pre {
+    border-color: #CBD5E1 !important;
   }
 
   .markdown-body pre {
-    background-color: #F8FAFC !important;
-    border: 1px solid #E2E8F0 !important;
     page-break-inside: avoid;
     break-inside: avoid;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
   }
 
-  .markdown-body pre code {
-    color: #1E293B !important;
-  }
-
-  /* Prevent Diagram / Table Breaks */
+  /* 防止圖表、公式與表格跨頁截斷 */
   .mermaid-wrapper,
   .katex-display-wrapper,
+  .markdown-alert,
   table,
   pre,
   blockquote,
@@ -150,45 +216,46 @@
 
   .mermaid-wrapper,
   .katex-display-wrapper {
-    background: #FAFAFA !important;
-    border: 1px solid #E2E8F0 !important;
+    border-color: #CBD5E1 !important;
   }
 
+  /* 覆寫 Ondine 與官方 Mermaid 13 之 CSS 變數（優先權高於 SVG 行內非 !important 屬性） */
   .mermaid-wrapper,
   .mermaid-wrapper svg {
     --ondine-bg: #FAFAFA !important;
     --ondine-fg: #0F172A !important;
     --ondine-surface: #FFFFFF !important;
-    --ondine-surface-alt: rgba(94, 106, 210, 0.08) !important;
-    --ondine-border: #4F5AB8 !important;
+    --ondine-surface-alt: rgba(30, 58, 138, 0.06) !important;
+    --ondine-border: #334155 !important;
     --ondine-line: #334155 !important;
     --ondine-muted: #475569 !important;
-    --ondine-accent: #4F5AB8 !important;
-    --ondine-critical: #DC2626 !important;
+    --ondine-accent: #1E3A8A !important;
+    --ondine-critical: #B91C1C !important;
+
     --mermaid-background: #FAFAFA !important;
-    --mermaid-primaryColor: #EEF0FF !important;
+    --mermaid-primaryColor: #EEF2F6 !important;
     --mermaid-primaryTextColor: #0F172A !important;
-    --mermaid-primaryBorderColor: #4F5AB8 !important;
+    --mermaid-primaryBorderColor: #334155 !important;
     --mermaid-lineColor: #334155 !important;
     --mermaid-secondaryColor: #F1F5F9 !important;
     --mermaid-tertiaryColor: #FFFFFF !important;
     --mermaid-textColor: #0F172A !important;
     --mermaid-mainBkg: #FFFFFF !important;
-    --mermaid-nodeBorder: #4F5AB8 !important;
+    --mermaid-nodeBorder: #334155 !important;
     --mermaid-nodeTextColor: #0F172A !important;
     --mermaid-titleColor: #0F172A !important;
     --mermaid-clusterBkg: #F1F5F9 !important;
     --mermaid-clusterBorder: #CBD5E1 !important;
     --mermaid-edgeLabelBackground: #FAFAFA !important;
     --mermaid-actorBkg: #FFFFFF !important;
-    --mermaid-actorBorder: #4F5AB8 !important;
-    --mermaid-noteBkgColor: #EEF0FF !important;
+    --mermaid-actorBorder: #334155 !important;
+    --mermaid-noteBkgColor: #EEF2F6 !important;
     --mermaid-noteTextColor: #0F172A !important;
-    --mermaid-noteBorderColor: #4F5AB8 !important;
+    --mermaid-noteBorderColor: #334155 !important;
     filter: none !important;
   }
 
-  /* KaTeX MathML 輔助標籤於列印時隱藏，防禦重複符號列印輸出 */
+  /* KaTeX MathML 輔助結構於列印時隱藏，防禦重複符號列印輸出 */
   .katex .katex-mathml {
     display: none !important;
   }

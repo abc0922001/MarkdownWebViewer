@@ -1,0 +1,144 @@
+/* 文件主題：無印紙感 (muji) — 淺色温潤紙感、襯線標題、橫線表格、不裝箱引用 */
+/* 色彩規範：#CDBB83 僅作填色／裝飾，#90835C 用於強調線條，一般文字達 WCAG AA (>= 4.5:1) */
+
+[data-doc-theme="muji"] {
+  --doc-color-scheme: light;
+  --doc-bg: #FAF8F2;
+  --doc-surface: #F3EFE4;
+  --doc-surface-elevated: #EDE7D6;
+  --doc-fg: #2E2B26;
+  --doc-heading-fg: #2A251D;
+  --doc-fg-secondary: #665D41;
+  --doc-fg-tertiary: #6B634E;
+  --doc-border: #DDD5BE;
+  --doc-border-strong: #90835C;
+  --doc-accent: #665D41;
+  --doc-accent-line: #90835C;
+  --doc-link: #665D41;
+  --doc-link-underline: #90835C;
+  --doc-selection-bg: rgba(205, 187, 131, 0.36);
+  --doc-shadow-sm: none;
+
+  /* 字體與版面尺度 */
+  --doc-font-body: "Google Sans Flex", "Noto Sans TC", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --doc-font-heading: "STIX Two Text", "Noto Serif TC", Georgia, serif;
+  --doc-font-mono: "Intel One Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doc-font-size: 16px;
+  --doc-reading-tablet-size: 15.5px;
+  --doc-reading-mobile-size: 14.5px;
+  --doc-line-height: 1.82;
+  --doc-reading-mobile-line-height: 1.75;
+  --doc-body-weight: 400;
+  --doc-heading-weight: 700;
+  --doc-heading-tracking: -0.01em;
+  --doc-prose-measure: 40ic;
+  --doc-h1-border: 1px solid #90835C;
+  --doc-h2-border: none;
+
+  /* 不裝箱引用（透明底＋#90835C 細線） */
+  --doc-quote-bg: transparent;
+  --doc-quote-fg: #665D41;
+  --doc-quote-border: 2px solid #90835C;
+  --doc-quote-padding: 0.2em 0 0.2em 1.25em;
+  --doc-quote-radius: 0;
+  --doc-quote-font-style: normal;
+
+  /* 橫線表格（無外框、無直向格線、無圓角） */
+  --doc-table-bg: transparent;
+  --doc-table-header-bg: rgba(205, 187, 131, 0.24);
+  --doc-table-stripe: rgba(205, 187, 131, 0.08);
+  --doc-table-hover: rgba(205, 187, 131, 0.16);
+  --doc-table-outer-border: none;
+  --doc-table-cell-v-border: none;
+  --doc-table-cell-h-border: 1px solid #E3DCC8;
+  --doc-table-header-border: 1px solid #90835C;
+  --doc-table-last-row-border: 1px solid #E3DCC8;
+  --doc-table-radius: 0;
+
+  /* 程式碼與區塊 */
+  --doc-code-bg: #F1ECE0;
+  --doc-code-fg: #3B352A;
+  --doc-code-border: none;
+  --doc-pre-bg: #F3EFE4;
+  --doc-pre-fg: #2E2B26;
+  --doc-pre-border: 1px solid #DDD5BE;
+  --doc-pre-radius: 6px;
+
+  --doc-mermaid-bg: #F3EFE4;
+  --doc-mermaid-border: 1px solid #DDD5BE;
+  --doc-mermaid-border-hover: #90835C;
+  --doc-mermaid-radius: 6px;
+
+  --doc-katex-bg: #F3EFE4;
+  --doc-katex-border: 1px solid #DDD5BE;
+  --doc-katex-border-hover: #90835C;
+  --doc-katex-radius: 6px;
+
+  --doc-error-fg: #8E2A2A;
+  --doc-error-bg: #F6EAE8;
+  --doc-error-border: 1px solid #C99A96;
+
+  /* Highlight.js (WCAG AA on #F3EFE4) */
+  --doc-hljs-keyword: #5B4B8A;
+  --doc-hljs-string: #2E6440;
+  --doc-hljs-comment: #6B634E;
+  --doc-hljs-number: #8A4F14;
+  --doc-hljs-variable: #2E2B26;
+  --doc-hljs-title: #275A73;
+  --doc-hljs-symbol: #7A4E12;
+
+  /* GFM Alerts（輕盈紙感提示條，WCAG AA） */
+  --doc-alert-radius: 0;
+  --doc-alert-border-width: 2px;
+  --doc-alert-note-fg: #4A5568;
+  --doc-alert-note-bg: #F2EFE6;
+  --doc-alert-note-border: #64748B;
+  --doc-alert-tip-fg: #2F5D3A;
+  --doc-alert-tip-bg: #EEF2EA;
+  --doc-alert-tip-border: #4D7C5A;
+  --doc-alert-important-fg: #5C4473;
+  --doc-alert-important-bg: #F2EDF4;
+  --doc-alert-important-border: #7B6094;
+  --doc-alert-warning-fg: #7A4E12;
+  --doc-alert-warning-bg: #F6F0E3;
+  --doc-alert-warning-border: #90835C;
+  --doc-alert-caution-fg: #8E2A2A;
+  --doc-alert-caution-bg: #F6EAE8;
+  --doc-alert-caution-border: #A84A4A;
+
+  /* Scrollbars (WCAG 1.4.11 >= 3:1) */
+  --doc-scrollbar-thumb: #90835C;
+  --doc-scrollbar-thumb-hover: #665D41;
+
+  /* Ondine & Official Mermaid 13 CSS Variables (只改顏色，字體維持系統無襯線) */
+  --ondine-bg: #F3EFE4;
+  --ondine-fg: #2E2B26;
+  --ondine-surface: #FAF8F2;
+  --ondine-surface-alt: rgba(205, 187, 131, 0.3);
+  --ondine-border: #90835C;
+  --ondine-line: #665D41;
+  --ondine-muted: #665D41;
+  --ondine-accent: #665D41;
+  --ondine-critical: #8E2A2A;
+
+  --mermaid-background: #F3EFE4;
+  --mermaid-primaryColor: #EFE8D2;
+  --mermaid-primaryTextColor: #2E2B26;
+  --mermaid-primaryBorderColor: #90835C;
+  --mermaid-lineColor: #665D41;
+  --mermaid-secondaryColor: #F5F1E6;
+  --mermaid-tertiaryColor: #FAF8F2;
+  --mermaid-textColor: #2E2B26;
+  --mermaid-mainBkg: #FAF8F2;
+  --mermaid-nodeBorder: #90835C;
+  --mermaid-nodeTextColor: #2E2B26;
+  --mermaid-titleColor: #2A251D;
+  --mermaid-clusterBkg: #EFECE2;
+  --mermaid-clusterBorder: #90835C;
+  --mermaid-edgeLabelBackground: #F3EFE4;
+  --mermaid-actorBkg: #FAF8F2;
+  --mermaid-actorBorder: #90835C;
+  --mermaid-noteBkgColor: #EFE8D2;
+  --mermaid-noteTextColor: #2E2B26;
+  --mermaid-noteBorderColor: #90835C;
+}

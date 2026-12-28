@@ -12,9 +12,6 @@
     <title>Markdown & Mermaid Web Viewer</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=JetBrains+Mono:wght@400;500&display=swap">
   </head>
   <body>
     <div id="app" class="app-root" data-layout="split">
@@ -83,11 +80,22 @@
           </div>
 
           <div class="header-controls">
-            <!-- 主題切換按鈕 -->
-            <button type="button" id="btn-theme-toggle" class="action-btn theme-toggle-btn" title="切換淺色/深色主題 (快速鍵: Alt+T)" aria-label="切換深色與淺色主題 (Alt+T)">
+            <!-- 介面明暗切換按鈕（僅控制工具列／編輯器與預設主題） -->
+            <button type="button" id="btn-theme-toggle" class="action-btn theme-toggle-btn" title="切換介面淺色/深色 (快速鍵: Alt+T，僅影響工具列、編輯器與預設主題)" aria-label="切換介面淺色與深色 (Alt+T)">
               <svg id="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
               <svg id="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
             </button>
+
+            <!-- 文件主題選擇器（僅影響預覽區與匯出，純編輯模式隱藏） -->
+            <div id="doc-theme-dropdown-wrapper" class="dropdown-wrapper doc-theme-dropdown-wrapper">
+              <button type="button" id="btn-doc-theme-dropdown" class="action-btn doc-theme-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="doc-theme-menu" aria-keyshortcuts="Alt+S" aria-busy="false" title="切換文件主題 (快速鍵: Alt+S)" aria-label="切換文件主題 (Alt+S)：目前為「預設（Linear）」">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+                <span id="doc-theme-label" class="doc-theme-text">預設</span>
+                <span id="doc-theme-spinner" class="doc-theme-spinner" aria-hidden="true" hidden></span>
+                <svg class="chevron-icon" aria-hidden="true" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div id="doc-theme-menu" class="dropdown-menu" role="menu" aria-label="文件主題選項" hidden></div>
+            </div>
 
             <!-- 閱讀視圖切換下拉選單 (純瀏覽模式專屬) -->
             <div id="reading-mode-dropdown-wrapper" class="dropdown-wrapper reading-mode-dropdown-wrapper">
@@ -234,8 +242,8 @@
               </span>
             </div>
           </div>
-          <div id="preview-scroll-container" class="preview-scroll-container">
-            <article id="preview-content" class="markdown-body"><div class="empty-placeholder">開始輸入 Markdown 內容...</div></article>
+          <div id="preview-scroll-container" class="preview-scroll-container" data-doc-theme="default">
+            <article id="preview-content" class="markdown-body" data-doc-theme="default"><div class="empty-placeholder">開始輸入 Markdown 內容...</div></article>
           </div>
         </section>
       </main>

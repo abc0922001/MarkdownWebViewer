@@ -1,0 +1,143 @@
+/* 文件主題：夜讀 (night) — 柔和深灰底（非純黑）、非純白文字、襯線標題、字重維持 400 */
+
+[data-doc-theme="night"] {
+  --doc-color-scheme: dark;
+  --doc-bg: #1C1D20;
+  --doc-surface: #232529;
+  --doc-surface-elevated: #26282C;
+  --doc-fg: #DDD9D0;
+  --doc-heading-fg: #EAE6DD;
+  --doc-fg-secondary: #B2AEA4;
+  --doc-fg-tertiary: #98948A;
+  --doc-border: #33363C;
+  --doc-border-strong: #6E7075;
+  --doc-accent: #C9B382;
+  --doc-accent-line: #9A8862;
+  --doc-link: #C9B382;
+  --doc-link-underline: color-mix(in srgb, #C9B382 60%, transparent);
+  --doc-selection-bg: rgba(201, 179, 130, 0.25);
+  --doc-shadow-sm: none;
+
+  /* 字體與版面尺度（不做深色減重，維持 400 保留粗體層級） */
+  --doc-font-body: "Google Sans Flex", "Noto Sans TC", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --doc-font-heading: "STIX Two Text", "Noto Serif TC", Georgia, serif;
+  --doc-font-mono: "Intel One Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doc-font-size: 16px;
+  --doc-reading-tablet-size: 15px;
+  --doc-reading-mobile-size: 14.5px;
+  --doc-line-height: 1.82;
+  --doc-reading-mobile-line-height: 1.75;
+  --doc-body-weight: 400;
+  --doc-heading-weight: 700;
+  --doc-heading-tracking: -0.01em;
+  --doc-prose-measure: 40ic;
+  --doc-h1-border: 1px solid #3A3D45;
+  --doc-h2-border: none;
+
+  /* 安靜不裝箱引用 */
+  --doc-quote-bg: transparent;
+  --doc-quote-fg: #B2AEA4;
+  --doc-quote-border: 2px solid #9A8862;
+  --doc-quote-padding: 0.2em 0 0.2em 1.25em;
+  --doc-quote-radius: 0;
+  --doc-quote-font-style: normal;
+
+  /* 柔和橫線表格 */
+  --doc-table-bg: transparent;
+  --doc-table-header-bg: #24262A;
+  --doc-table-stripe: rgba(255, 255, 255, 0.02);
+  --doc-table-hover: rgba(255, 255, 255, 0.045);
+  --doc-table-outer-border: none;
+  --doc-table-cell-v-border: none;
+  --doc-table-cell-h-border: 1px solid #2E3036;
+  --doc-table-header-border: 1px solid #595C64;
+  --doc-table-last-row-border: 1px solid #2E3036;
+  --doc-table-radius: 0;
+
+  /* 柔和深灰程式碼與區塊 */
+  --doc-code-bg: #26282C;
+  --doc-code-fg: #E3DDD2;
+  --doc-code-border: 1px solid #33363C;
+  --doc-pre-bg: #232529;
+  --doc-pre-fg: #DDD9D0;
+  --doc-pre-border: 1px solid #33363C;
+  --doc-pre-radius: 8px;
+
+  --doc-mermaid-bg: #232529;
+  --doc-mermaid-border: 1px solid #33363C;
+  --doc-mermaid-border-hover: #6E7075;
+  --doc-mermaid-radius: 8px;
+
+  --doc-katex-bg: #232529;
+  --doc-katex-border: 1px solid #33363C;
+  --doc-katex-border-hover: #6E7075;
+  --doc-katex-radius: 8px;
+
+  --doc-error-fg: #F28B8F;
+  --doc-error-bg: #302122;
+  --doc-error-border: 1px solid rgba(242, 139, 143, 0.35);
+
+  /* Highlight.js (WCAG AA on #232529) */
+  --doc-hljs-keyword: #B79CE3;
+  --doc-hljs-string: #8DC796;
+  --doc-hljs-comment: #969AA3;
+  --doc-hljs-number: #DFB37B;
+  --doc-hljs-variable: #DDD9D0;
+  --doc-hljs-title: #8CC4D6;
+  --doc-hljs-symbol: #E5C97B;
+
+  /* GFM Alerts (WCAG AA) */
+  --doc-alert-radius: 6px;
+  --doc-alert-border-width: 3px;
+  --doc-alert-note-fg: #9FB8F5;
+  --doc-alert-note-bg: #222733;
+  --doc-alert-note-border: #6E8DD8;
+  --doc-alert-tip-fg: #7ED092;
+  --doc-alert-tip-bg: #1E2A22;
+  --doc-alert-tip-border: #4D9E63;
+  --doc-alert-important-fg: #C9A8F0;
+  --doc-alert-important-bg: #272230;
+  --doc-alert-important-border: #9673C4;
+  --doc-alert-warning-fg: #E5B869;
+  --doc-alert-warning-bg: #2C261B;
+  --doc-alert-warning-border: #C49343;
+  --doc-alert-caution-fg: #F28B8F;
+  --doc-alert-caution-bg: #302122;
+  --doc-alert-caution-border: #CF666A;
+
+  /* Scrollbars (WCAG 1.4.11: #6E7075 on #1C1D20 = 3.40:1) */
+  --doc-scrollbar-thumb: #6E7075;
+  --doc-scrollbar-thumb-hover: #98948A;
+
+  /* Ondine & Official Mermaid 13 CSS Variables */
+  --ondine-bg: #232529;
+  --ondine-fg: #EAE6DD;
+  --ondine-surface: #2A2D33;
+  --ondine-surface-alt: rgba(201, 179, 130, 0.14);
+  --ondine-border: #9A8862;
+  --ondine-line: #98948A;
+  --ondine-muted: #B2AEA4;
+  --ondine-accent: #C9B382;
+  --ondine-critical: #F28B8F;
+
+  --mermaid-background: #232529;
+  --mermaid-primaryColor: #2D2A24;
+  --mermaid-primaryTextColor: #EAE6DD;
+  --mermaid-primaryBorderColor: #9A8862;
+  --mermaid-lineColor: #98948A;
+  --mermaid-secondaryColor: #26282C;
+  --mermaid-tertiaryColor: #2A2D33;
+  --mermaid-textColor: #EAE6DD;
+  --mermaid-mainBkg: #2A2D33;
+  --mermaid-nodeBorder: #9A8862;
+  --mermaid-nodeTextColor: #EAE6DD;
+  --mermaid-titleColor: #EAE6DD;
+  --mermaid-clusterBkg: #26282C;
+  --mermaid-clusterBorder: #4A4D55;
+  --mermaid-edgeLabelBackground: #232529;
+  --mermaid-actorBkg: #2A2D33;
+  --mermaid-actorBorder: #9A8862;
+  --mermaid-noteBkgColor: #2D2A24;
+  --mermaid-noteTextColor: #EAE6DD;
+  --mermaid-noteBorderColor: #9A8862;
+}

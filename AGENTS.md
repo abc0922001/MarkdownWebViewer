@@ -85,12 +85,22 @@ MarkdownWebViewer/
 │   │   └── mermaid.test.ts             # Ondine 與官方 mermaid Fallback 圖表編譯、主題切換、隔離與離線恢復單元測試
 │   ├── styles/
 │   │   ├── base.css                    # 全域 Reset、自訂捲軸、Toast 動畫、[hidden] 全域強制保護
-│   │   ├── dropdown.css                # Linear 懸浮選單、匯出選單與閱讀模式選單彈出動畫
+│   │   ├── dropdown.css                # Linear 懸浮選單、文件主題色票/勾選樣式、匯出選單與閱讀模式選單彈出動畫
 │   │   ├── editor.css                  # CodeMirror 6 自訂樣式與 Gutters
 │   │   ├── layout.css                  # 頂部工具列、雙欄容器、專注模式懸浮膠囊、狀態列與響應式斷點
-│   │   ├── preview.css                 # 技術文件排版、表格、程式碼、Highlight.js、Mermaid 容器與 834px/412px 閱讀模式規格
-│   │   ├── print.css                   # @media print 高對比白底黑字列印、防跨頁截斷 (break-inside: avoid)、Ondine 與官方 Mermaid 列印樣式
-│   │   └── tokens.css                  # DESIGN.md 權威 Design Tokens (深色與淺色變數、--ondine-* 圖表色彩變數)
+│   │   ├── preview.css                 # 單一來源文件排版核心、預設 Linear --doc-* tokens、常駐連結底線與 834px/412px 閱讀/PNG 共用規格
+│   │   ├── print.css                   # 單一來源 @media print 顏色覆寫規則（保留主題排版結構，強制白底高對比與 Ondine/Mermaid 列印變數）
+│   │   ├── tokens.css                  # DESIGN.md 權威介面 Design Tokens 與純系統字體堆疊（零冷啟動字型下載）
+│   │   └── themes/                     # 按需載入之文件主題 CSS（獨立分包為 doc-theme-*.js，排除於 Precache）
+│   │       ├── editorial.css           # 出版襯線（全襯線 17px/1.92、38ic 版心）
+│   │       ├── muji.css                # 無印紙感（#FAF8F2、#CDBB83 填色、#90835C 強調線、襯線標題 16px/1.82）
+│   │       ├── night.css               # 夜讀（#1C1D20 柔和深灰、襯線標題 16px/1.82、font-weight: 400）
+│   │       └── technical.css           # 技術文件（GitHub 密度與藍色連結 15px/1.65、純系統字體）
+│   ├── themes/
+│   │   ├── base-css.ts                 # 單一來源 preview.css 與 print.css 標記萃取器（失敗立即拋錯）
+│   │   ├── manager.ts                  # 文件主題按需載入、Token 防競態、非阻塞字型載入與 Alt+S 鍵盤無障礙選單
+│   │   ├── manager.test.ts             # 文件主題載入、快取、競態、離線降級、解耦、零持久化與鍵盤操作測試
+│   │   └── registry.ts                 # DOC_THEMES 宣告表與共用 Google Fonts css2 URL 唯一來源
 │   ├── utils/
 │   │   ├── debounce.ts                 # 120ms 防彈跳排程器
 │   │   ├── formatter.ts                # AI / Gemini Markdown 壞格式智慧修復引擎 (11 大階段管線)
@@ -214,6 +224,27 @@ MarkdownWebViewer/
 
 ---
 
+### 7. 資料驅動「文件主題」單一來源架構 (`src/themes/`, `src/styles/themes/`, `vite.config.ts`)
+* **冷啟動零字型下載**：移除 `index.html` 的 `Inter` / `JetBrains Mono` Google Fonts 預載；全站預設 `--font-sans` / `--font-mono` 與 `codemirror.ts` 改用系統字體堆疊。
+* **單一來源樣式收斂**：
+  * `vite.config.ts` 之 `inlineCssPlugin` 於建置期將 `preview.css` 與 `print.css` 自綜合 CSS 分離，分別壓縮並內嵌為 `<style id="doc-base-css">` 與 `<style id="doc-print-css">`，並自動斷言兩者存在且 `index.html` 無外部 Google Fonts 預載。
+  * `src/themes/base-css.ts` 直接從 `#doc-base-css` 與 `#doc-print-css`（開發模式則讀取 `data-vite-dev-id`）取得同一份樣式供應 `html-exporter.ts`（失敗立即拋錯，絕不產出無樣式檔案）；`png-exporter.ts` 直接掛載 `data-doc-theme` 與 `data-reading-mode` 繼承 `preview.css` 共用規則。
+  * 新增主題僅需新增 `src/styles/themes/<id>.css` 與一筆 `DOC_THEMES` 註冊資料，不需改動預覽、HTML、PNG 與列印程式碼。
+* **閱讀字級與版心規格**：
+  | 主題 ID | `auto` 內文 | `tablet` (834px) | `mobile` (412px) | 行高 (`mobile`) | 版心 | 字型下載 |
+  | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+  | `default` | `14.5px` | `14px` | `13px` | `1.75` (`1.6`) | `40ic` | 否 |
+  | `muji` | `16px` | `15.5px` | `14.5px` | `1.82` (`1.75`) | `40ic` | 是 |
+  | `editorial` | `17px` | `16px` | `15px` | `1.92` (`1.8`) | `38ic` | 是 |
+  | `technical` | `15px` | `14px` | `13.5px` | `1.65` (`1.6`) | `40ic` | 否 |
+  | `night` | `16px` | `15px` | `14.5px` | `1.82` (`1.75`) | `40ic` | 是 |
+* **圖表字體鎖定與零重繪換色**：Ondine 與官方 Mermaid 13 fallback 全主題固定使用系統無襯線字體堆疊（`--ondine-font` / `--mermaid-fontFamily`），僅透過 CSS 變數切換顏色；`print.css` 僅覆寫顏色 token（含圖表與高亮），保留主題字體、相對比例與橫線表格／不裝箱引用結構。
+* **按需載入、PWA 快取與離線降級**：
+  * `doc-theme-*.js` 排除於 Workbox Precache，改採 `CacheFirst` 執行期快取（`doc-theme-chunks`，`statuses: [200]`）。
+  * `google-fonts-stylesheets`（`maxEntries: 20`）與 `google-fonts-webfonts`（`maxEntries: 800`，實測全主題唯一 WOFF2 切片 236 筆）均設 `statuses: [200]` 與 `purgeOnQuotaError: true`；`<link>` 設 `crossorigin="anonymous"`，失敗／逾時即移除並清快取以便連線後重試。
+  * `aria-busy` 於主題 CSS Chunk 套用完成即結束，不等字型；透過不可變 `ActiveThemeSnapshot` 與 `awaitActiveThemeSnapshot()` 防止匯出撕裂。
+* **解耦與零持久化**：`Alt+T` 僅切換介面與 `default` 主題；`Alt+S` 切換文件主題下拉選單開關（純編輯與專注模式、IME 組字中不觸發）；主題狀態僅存記憶體。
+
 ## 🎨 設計規範重點 (`DESIGN.md` Alignment)
 
 所有 UI 元件與樣式調整必須嚴格遵循 [`DESIGN.md`](DESIGN.md) 與 [`src/styles/tokens.css`](src/styles/tokens.css)：
@@ -225,7 +256,7 @@ MarkdownWebViewer/
    * **Surface 4 (深度抬升)**：`#191A1B` (Dark) / `#D9DCDF` (Light)
 2. **細緻邊框 (Hairlines)**：預設 `#23252A` (Dark) / `#E5E7EB` (Light)；強調 `#34343A` (Dark) / `#D1D5DB` (Light)。
 3. **品牌重點色 (Lavender Accent)**：Primary `#5E6AD2`；Hover `#828FFF` (Dark) / `#4F5AB8` (Light)；Active `#5E69D1`。
-4. **圓角與字型**：按鈕 `8px` (`--radius-md`)、下拉選單與卡片 `12px` (`--radius-lg`)、膠囊標籤 `9999px` (`--radius-pill`)；程式碼使用 `'JetBrains Mono', monospace`，介面與內文使用 `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`。
+4. **圓角與字型**：按鈕 `8px` (`--radius-md`)、下拉選單與卡片 `12px` (`--radius-lg`)、膠囊標籤 `9999px` (`--radius-pill`)；介面與預設主題全面採用零下載系統字體堆疊（`system-ui` / `ui-monospace`），僅在切換需字型之文件主題時按需下載。
 
 ---
 
@@ -234,8 +265,8 @@ MarkdownWebViewer/
 本節彙整專案目前的穩定狀態、歷次重大演進脈絡與標準作業程序（SOP），供接手開發之 AI Agent 快速進入狀況：
 
 ### 1. 目前專案狀態快照 (Current Project Snapshot)
-* **當前穩定版本**：`v1.4.1`（定義於 `package.json`）。
-* **單元測試覆蓋**：共 **8 個測試檔案**（`formatter.test.ts`、`markdown.test.ts`、`mermaid.test.ts`、`katex.test.ts`、`html-exporter.test.ts`、`png-exporter.test.ts`、`switcher.test.ts`、`version.test.ts`），全數通過 Vitest 自動化驗證。
+* **當前穩定版本**：`v1.5.0`（定義於 `package.json`）。
+* **單元測試覆蓋**：共 **9 個測試檔案**（`formatter.test.ts`、`markdown.test.ts`、`mermaid.test.ts`、`katex.test.ts`、`html-exporter.test.ts`、`png-exporter.test.ts`、`switcher.test.ts`、`version.test.ts`、`manager.test.ts`），全數通過 Vitest 自動化驗證。
 * **預設主題與介面狀態**：`index.html` 預設掛載 `class="light"`（淺色紙張主題）與 `data-layout="split"`（雙欄對照模式）。
 
 ### 2. 歷次重大架構演進與回歸防線交接 (Historical Context & Regression Guards)
@@ -254,7 +285,7 @@ MarkdownWebViewer/
    * **Issue #21（圍欄式 ```` ```math ```` 區塊與長公式防截斷）**：`md.renderer.rules.fence` 僅攔截大小寫不敏感之 `math` 圍欄並共用 `renderMathBlockHtml`，保留 `latex` / `tex` 走 Highlight.js 高亮；`.katex-display-wrapper`（`preview.css` 與 `html-exporter.ts`）改以子節點 `.katex-math-block { margin: 0 auto; }` 取代 Flexbox `justify-content: center`，確保超寬公式可自左緣完整水平捲動不截斷。
    * **Issue #22（反引號定界行內公式 `` $`...`$ ``）**：`mathInline` 於 `$` 起始且緊接反引號時優先配對同長度閉合反引號與緊鄰之 `$`（剝除定界反引號後交由 KaTeX 渲染，避免 TeX 將 `` ` `` 轉為左單引號 `‘`）；未緊接 `$` 時立即退出，絕不誤傷貨幣符號加一般行內程式碼（如 `` $`100` 元 ``）。
 4. **純瀏覽「閱讀模式」與「PNG 長圖匯出」1:1 視覺對齊**：
-   * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式（位於 `src/styles/preview.css`），其容器寬度、內距（Padding）、基準字級、`--prose-measure` / `--breakout-measure` 版心與破格寬度（平板 `560px` 文字置中＋`778px` 破格、手機 `380px` 貼合＋比例化 `h2`–`h4` 段距）、`Inter` 優先字型堆疊與表格/圖表防截斷規則（`.table-wrapper` 改 `margin-block: 0` 並由 `table` 補回外框與 `margin-block: 1.5em`），必須與 `src/exporter/png-exporter.ts` 離屏沙盒（含 `.png-export-sandbox > :not(style)` 雙層 `.markdown-body` 覆寫與 `margin-block`）保持 100% 同步。
+   * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式直接共用 `src/styles/preview.css`（同時比對 `.preview-scroll-container[data-reading-mode]` 與 `.png-export-sandbox[data-reading-mode]`），`png-exporter.ts` 僅負責最小防截斷／防捲軸覆寫與 `waitForFontsWithTimeout`，不再重複維護獨立字級、色票或 `font-weight: 380`。
 
 ### 3. 版本號升級標準作業程序 (Version Bump SOP)
 本專案採用 **`package.json` 單一事實來源（Single Source of Truth）** 機制管理版本號：

@@ -1,0 +1,141 @@
+/* 文件主題：技術文件 (technical) — GitHub 文件密度與藍色連結，純系統字體（零字型下載） */
+
+[data-doc-theme="technical"] {
+  --doc-color-scheme: light;
+  --doc-bg: #FFFFFF;
+  --doc-surface: #F6F8FA;
+  --doc-surface-elevated: #EFF1F3;
+  --doc-fg: #1F2328;
+  --doc-heading-fg: #1F2328;
+  --doc-fg-secondary: #59636E;
+  --doc-fg-tertiary: #59636E;
+  --doc-border: #D1D9E0;
+  --doc-border-strong: #818B98;
+  --doc-accent: #0969DA;
+  --doc-accent-line: #0969DA;
+  --doc-link: #0969DA;
+  --doc-link-underline: color-mix(in srgb, #0969DA 62%, transparent);
+  --doc-selection-bg: rgba(9, 105, 218, 0.16);
+  --doc-shadow-sm: none;
+
+  /* 全程系統字體，不下載字型 */
+  --doc-font-body: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --doc-font-heading: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --doc-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doc-font-size: 15px;
+  --doc-reading-tablet-size: 14px;
+  --doc-reading-mobile-size: 13.5px;
+  --doc-line-height: 1.65;
+  --doc-reading-mobile-line-height: 1.6;
+  --doc-body-weight: 400;
+  --doc-heading-weight: 600;
+  --doc-heading-tracking: -0.015em;
+  --doc-prose-measure: 40ic;
+  --doc-h1-border: 1px solid #D1D9E0;
+  --doc-h2-border: 1px solid #D1D9E0;
+
+  /* 清晰技術文件引用與強調表格 */
+  --doc-quote-bg: #F6F8FA;
+  --doc-quote-fg: #59636E;
+  --doc-quote-border: 3px solid #D1D9E0;
+  --doc-quote-padding: 0.55em 1.1em;
+  --doc-quote-radius: 0 6px 6px 0;
+  --doc-quote-font-style: normal;
+
+  --doc-table-bg: #FFFFFF;
+  --doc-table-header-bg: #F6F8FA;
+  --doc-table-stripe: #F6F8FA;
+  --doc-table-hover: #EEF2F6;
+  --doc-table-outer-border: 1px solid #D1D9E0;
+  --doc-table-cell-v-border: 1px solid #D1D9E0;
+  --doc-table-cell-h-border: 1px solid #D1D9E0;
+  --doc-table-header-border: 1px solid #B6C2CF;
+  --doc-table-radius: 6px;
+
+  /* 醒目程式碼區塊 */
+  --doc-code-bg: #EFF1F3;
+  --doc-code-fg: #1F2328;
+  --doc-code-border: 1px solid #D1D9E0;
+  --doc-pre-bg: #F6F8FA;
+  --doc-pre-fg: #1F2328;
+  --doc-pre-border: 1px solid #D1D9E0;
+  --doc-pre-radius: 6px;
+
+  --doc-mermaid-bg: #F6F8FA;
+  --doc-mermaid-border: 1px solid #D1D9E0;
+  --doc-mermaid-border-hover: #818B98;
+  --doc-mermaid-radius: 6px;
+
+  --doc-katex-bg: #F6F8FA;
+  --doc-katex-border: 1px solid #D1D9E0;
+  --doc-katex-border-hover: #818B98;
+  --doc-katex-radius: 6px;
+
+  --doc-error-fg: #CF222E;
+  --doc-error-bg: #FFEBE9;
+  --doc-error-border: 1px solid rgba(207, 34, 46, 0.35);
+
+  /* Highlight.js (GitHub Light, WCAG AA) */
+  --doc-hljs-keyword: #CF222E;
+  --doc-hljs-string: #0A3069;
+  --doc-hljs-comment: #59636E;
+  --doc-hljs-number: #0550AE;
+  --doc-hljs-variable: #1F2328;
+  --doc-hljs-title: #8250DF;
+  --doc-hljs-symbol: #953800;
+
+  /* GFM Alerts (GitHub Light, WCAG AA >= 4.52:1) */
+  --doc-alert-radius: 6px;
+  --doc-alert-border-width: 4px;
+  --doc-alert-note-fg: #0969DA;
+  --doc-alert-note-bg: #DDF4FF;
+  --doc-alert-note-border: #0969DA;
+  --doc-alert-tip-fg: #1A7F37;
+  --doc-alert-tip-bg: #DAFBE1;
+  --doc-alert-tip-border: #1A7F37;
+  --doc-alert-important-fg: #8250DF;
+  --doc-alert-important-bg: #FBEFFF;
+  --doc-alert-important-border: #8250DF;
+  --doc-alert-warning-fg: #9A6700;
+  --doc-alert-warning-bg: #FFF8C5;
+  --doc-alert-warning-border: #9A6700;
+  --doc-alert-caution-fg: #CF222E;
+  --doc-alert-caution-bg: #FFEBE9;
+  --doc-alert-caution-border: #CF222E;
+
+  /* Scrollbars */
+  --doc-scrollbar-thumb: #6E7781;
+  --doc-scrollbar-thumb-hover: #57606A;
+
+  /* Ondine & Official Mermaid 13 CSS Variables */
+  --ondine-bg: #F6F8FA;
+  --ondine-fg: #1F2328;
+  --ondine-surface: #FFFFFF;
+  --ondine-surface-alt: #DDF4FF;
+  --ondine-border: #0969DA;
+  --ondine-line: #59636E;
+  --ondine-muted: #59636E;
+  --ondine-accent: #0969DA;
+  --ondine-critical: #CF222E;
+
+  --mermaid-background: #F6F8FA;
+  --mermaid-primaryColor: #DDF4FF;
+  --mermaid-primaryTextColor: #1F2328;
+  --mermaid-primaryBorderColor: #0969DA;
+  --mermaid-lineColor: #59636E;
+  --mermaid-secondaryColor: #EFF1F3;
+  --mermaid-tertiaryColor: #FFFFFF;
+  --mermaid-textColor: #1F2328;
+  --mermaid-mainBkg: #FFFFFF;
+  --mermaid-nodeBorder: #0969DA;
+  --mermaid-nodeTextColor: #1F2328;
+  --mermaid-titleColor: #1F2328;
+  --mermaid-clusterBkg: #EFF1F3;
+  --mermaid-clusterBorder: #D1D9E0;
+  --mermaid-edgeLabelBackground: #F6F8FA;
+  --mermaid-actorBkg: #FFFFFF;
+  --mermaid-actorBorder: #0969DA;
+  --mermaid-noteBkgColor: #DDF4FF;
+  --mermaid-noteTextColor: #1F2328;
+  --mermaid-noteBorderColor: #0969DA;
+}

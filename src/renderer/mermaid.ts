@@ -2,6 +2,7 @@ import { mount } from 'ondine';
 import { create, RenderError, type Render } from 'ondine/compiler/wasm';
 import allWasmUrl from 'ondine/compiler/wasm/all.wasm?url';
 import type { Mermaid, InitializeConfig } from 'mermaid';
+import { SYSTEM_SANS_FONT_STACK } from '../themes/registry';
 
 /** 官方 Mermaid Fallback 模組非同步載入函式型別 */
 export type MermaidFallbackLoader = () => Promise<Mermaid>;
@@ -23,9 +24,8 @@ let mermaidFallbackLoader: MermaidFallbackLoader = defaultMermaidFallbackLoader;
 /** 渲染序號 Token，用於競態條件（Race Condition）防禦，防止過期的非同步回呼覆蓋最新內容 */
 let currentRenderToken = 0;
 
-/** 官方 Mermaid Fallback 預設字型堆疊（對齊 DESIGN.md） */
-const FALLBACK_FONT_FAMILY =
-  "Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
+/** 官方 Mermaid Fallback 固定字型堆疊（全主題一致採用系統無襯線字體，避免節點文字溢出） */
+const FALLBACK_FONT_FAMILY = SYSTEM_SANS_FONT_STACK;
 
 /** 官方 Mermaid Fallback 深淺雙主題查表設定（嚴格對齊 DESIGN.md 與 tokens.css） */
 const MERMAID_FALLBACK_THEME_CONFIGS: Record<'light' | 'dark', InitializeConfig> = {

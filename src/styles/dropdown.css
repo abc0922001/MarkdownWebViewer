@@ -157,6 +157,41 @@
   user-select: none;
 }
 
+.doc-theme-item {
+  align-items: center;
+}
+
+.doc-theme-swatch {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doc-theme-swatch-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.doc-theme-check {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  color: var(--accent-primary);
+  opacity: 0;
+  flex-shrink: 0;
+}
+
+.doc-theme-item.active .doc-theme-check {
+  opacity: 1;
+}
+
 @keyframes dropdown-pop {
   from {
     opacity: 0;

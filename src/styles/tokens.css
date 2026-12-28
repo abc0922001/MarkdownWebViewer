@@ -57,9 +57,9 @@
   --radius-xl: 16px;
   --radius-pill: 9999px;
 
-  /* Typography Stacks */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Consolas, monospace;
+  /* System Typography Stacks (零冷啟動字型下載) */
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Transitions */
   --ease-linear: cubic-bezier(0.16, 1, 0.3, 1);
@@ -71,7 +71,7 @@
   --statusbar-height: 32px;
   --pane-header-height: 38px;
 
-  /* Ondine Diagram Tokens (DESIGN.md Dark) */
+  /* Ondine Diagram Tokens (介面預設，文件主題另有獨立 token) */
   --ondine-bg: #0F1011;
   --ondine-fg: #F7F8F8;
   --ondine-surface: #141516;
@@ -81,13 +81,13 @@
   --ondine-muted: #D0D6E0;
   --ondine-accent: #828FFF;
   --ondine-critical: #F2555A;
-  --ondine-font: var(--font-mono);
+  --ondine-font: var(--font-sans);
   --ondine-radius: 6px;
   --ondine-stroke: 1.75px;
 
   /* Table Surface Tokens (DESIGN.md Dark) */
-  --table-bg: #0F1011;                      /* Surface 1 */
-  --table-header-bg: #141516;               /* Surface 2 */
+  --table-bg: #0F1011;
+  --table-header-bg: #141516;
   --table-row-stripe: rgba(255, 255, 255, 0.025);
   --table-row-hover: rgba(255, 255, 255, 0.045);
 
@@ -102,32 +102,32 @@ html.light {
   color-scheme: light;
 
   /* Surface & Canvas Ladder (DESIGN.md Light / Inverse) */
-  --bg-app: #FFFFFF;              /* {colors.inverse-canvas} - Pure white */
-  --bg-surface: #F5F6F7;          /* {colors.inverse-surface-1} - Subtle off-white surface */
-  --bg-surface-elevated: #EBECEE; /* {colors.inverse-surface-2} - Elevated surface */
-  --bg-surface-hover: #E2E4E7;    /* Surface hover */
-  --bg-surface-active: #D9DCDF;   /* Surface active */
+  --bg-app: #FFFFFF;
+  --bg-surface: #F5F6F7;
+  --bg-surface-elevated: #EBECEE;
+  --bg-surface-hover: #E2E4E7;
+  --bg-surface-active: #D9DCDF;
   --bg-overlay: rgba(0, 0, 0, 0.5);
 
   /* Hairlines & Borders (DESIGN.md Light) */
-  --border-subtle: #E5E7EB;       /* Subtle border */
-  --border-medium: #D1D5DB;       /* Medium border */
-  --border-strong: #9CA3AF;       /* Strong border */
+  --border-subtle: #E5E7EB;
+  --border-medium: #D1D5DB;
+  --border-strong: #9CA3AF;
   --border-focus: #5E69D1;
   --border-focus-glow: rgba(94, 105, 209, 0.25);
 
   /* Typography & Inks (DESIGN.md Light) */
-  --text-primary: #08090A;        /* Deep ink black */
-  --text-secondary: #4B5563;      /* Muted gray */
-  --text-tertiary: #6B7280;       /* Subtle gray */
-  --text-disabled: #9CA3AF;       /* Disabled gray */
+  --text-primary: #08090A;
+  --text-secondary: #4B5563;
+  --text-tertiary: #6B7280;
+  --text-disabled: #9CA3AF;
   --text-inverse: #FFFFFF;
 
   /* Lavender-Blue Brand Accent (DESIGN.md) */
   --accent-primary: #5E6AD2;
   --accent-hover: #4F5AB8;
   --accent-active: #434D9E;
-  --accent-contrast: #434D9E;     /* High-contrast lavender for light background (WCAG AA > 4.5:1) */
+  --accent-contrast: #434D9E;
   --accent-surface: rgba(94, 106, 210, 0.08);
   --accent-glow: 0 0 12px rgba(94, 106, 210, 0.25);
 
@@ -147,7 +147,7 @@ html.light {
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border-medium);
   --shadow-dropdown: 0 16px 40px rgba(0, 0, 0, 0.15), 0 0 0 1px var(--border-medium);
 
-  /* Ondine Diagram Tokens (DESIGN.md Light) */
+  /* Ondine Diagram Tokens (介面預設，文件主題另有獨立 token) */
   --ondine-bg: #F5F6F7;
   --ondine-fg: #08090A;
   --ondine-surface: #FFFFFF;
@@ -157,13 +157,13 @@ html.light {
   --ondine-muted: #4B5563;
   --ondine-accent: #4F5AB8;
   --ondine-critical: #DC2626;
-  --ondine-font: var(--font-mono);
+  --ondine-font: var(--font-sans);
   --ondine-radius: 6px;
   --ondine-stroke: 1.75px;
 
   /* Table Surface Tokens (DESIGN.md Light) */
-  --table-bg: #FFFFFF;                      /* Inverse Canvas */
-  --table-header-bg: #F5F6F7;               /* Inverse Surface 1 */
+  --table-bg: #FFFFFF;
+  --table-header-bg: #F5F6F7;
   --table-row-stripe: rgba(0, 0, 0, 0.02);
   --table-row-hover: rgba(0, 0, 0, 0.04);
 

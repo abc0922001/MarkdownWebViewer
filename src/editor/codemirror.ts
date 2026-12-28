@@ -95,7 +95,7 @@ export class MarkdownEditor {
       height: '100%',
     },
     '.cm-content': {
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: 'var(--font-mono)',
       fontSize: '13.5px',
       lineHeight: '1.65',
       caretColor: '#5E6AD2',
@@ -132,7 +132,7 @@ export class MarkdownEditor {
       height: '100%',
     },
     '.cm-content': {
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: 'var(--font-mono)',
       fontSize: '13.5px',
       lineHeight: '1.65',
       caretColor: '#5E6AD2',
