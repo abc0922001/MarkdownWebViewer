@@ -227,7 +227,7 @@ MarkdownWebViewer/
 ### 7. 資料驅動「文件主題」單一來源架構 (`src/themes/`, `src/styles/themes/`, `vite.config.ts`)
 * **冷啟動零字型下載**：移除 `index.html` 的 `Inter` / `JetBrains Mono` Google Fonts 預載；全站預設 `--font-sans` / `--font-mono` 與 `codemirror.ts` 改用系統字體堆疊。
 * **單一來源樣式收斂**：
-  * `vite.config.ts` 之 `inlineCssPlugin` 於建置期將 `preview.css` 與 `print.css` 自綜合 CSS 分離，分別壓縮並內嵌為 `<style id="doc-base-css">` 與 `<style id="doc-print-css">`，並自動斷言兩者存在且 `index.html` 無外部 Google Fonts 預載。
+  * `vite.config.ts` 之 `inlineCssPlugin` 於建置期將 `preview.css` 與 `print.css` 自綜合 CSS 分離，分別壓縮並內嵌為 `<style id="doc-base-css">` 與 `<style id="doc-print-css">`，並自動斷言兩者存在且 `index.html` 無外部 Google Fonts 預載。**限制**：`preview.css` 與 `print.css` 由建置外掛直接讀檔壓縮（LightningCSS 嚴格模式，停用 `errorRecovery`），不經 Vite CSS 管線，故兩檔不得使用 `@import` 或 `url()` 資產參照。
   * `src/themes/base-css.ts` 直接從 `#doc-base-css` 與 `#doc-print-css`（開發模式則讀取 `data-vite-dev-id`）取得同一份樣式供應 `html-exporter.ts`（失敗立即拋錯，絕不產出無樣式檔案）；`png-exporter.ts` 直接掛載 `data-doc-theme` 與 `data-reading-mode` 繼承 `preview.css` 共用規則。
   * 新增主題僅需新增 `src/styles/themes/<id>.css` 與一筆 `DOC_THEMES` 註冊資料，不需改動預覽、HTML、PNG 與列印程式碼。
 * **閱讀字級與版心規格**：

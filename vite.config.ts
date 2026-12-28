@@ -36,7 +36,6 @@ function minifyCssString(filename: string, rawCss: string): string {
     filename,
     code: Buffer.from(rawCss),
     minify: true,
-    errorRecovery: true,
   });
   return result.code.toString();
 }
