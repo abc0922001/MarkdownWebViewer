@@ -18,7 +18,10 @@ let markdownRendererPromise: Promise<typeof import('./renderer/markdown')> | nul
  */
 function getMarkdownRenderer() {
   if (!markdownRendererPromise) {
-    markdownRendererPromise = import('./renderer/markdown');
+    markdownRendererPromise = import('./renderer/markdown').catch((err) => {
+      markdownRendererPromise = null;
+      throw err;
+    });
   }
   return markdownRendererPromise;
 }
@@ -34,6 +37,7 @@ import { debounce } from './utils/debounce';
 import { showToast } from './utils/toast';
 import { fixMarkdownFormatting } from './utils/formatter';
 import { initVersionBadge } from './utils/version';
+import { markLazyFeatureLoaded, notifyLazyFeatureLoadFailure } from './utils/lazy-notice';
 import {
   awaitActiveThemeSnapshot,
   getActiveThemePolarity,
@@ -154,27 +158,59 @@ document.addEventListener('DOMContentLoaded', () => {
       const html = renderMarkdownToHtml(markdownText);
       previewContent.innerHTML = html;
 
-      // 僅於解析結果中包含帶語言標籤且尚待上色之程式碼區塊時才動態載入 Highlight.js
+      // 僅於解析結果中包含帶語言標籤且尚待上色之程式碼區塊時才動態載入 Highlight.js（獨立隔離離線錯誤）
       if (previewContent.querySelector('code[data-hljs-lang]')) {
-        const { renderCodeHighlight } = await import('./renderer/code-highlight');
-        await renderCodeHighlight(previewContent, registerMarkdownHighlighter);
+        try {
+          const { renderCodeHighlight, isHighlighterLoaded } = await import('./renderer/code-highlight');
+          const highlightOk = await renderCodeHighlight(previewContent, registerMarkdownHighlighter);
+          if (isHighlighterLoaded()) {
+            markLazyFeatureLoaded('highlight');
+          } else if (!highlightOk) {
+            notifyLazyFeatureLoadFailure('highlight');
+          }
+        } catch (err) {
+          console.error('[Lazy Load] Highlight.js 載入失敗:', err);
+          notifyLazyFeatureLoadFailure('highlight');
+        }
       }
 
-      // 僅於解析結果中包含 LaTeX 數學公式時才動態載入並渲染 KaTeX
+      // 僅於解析結果中包含 LaTeX 數學公式時才動態載入並渲染 KaTeX（獨立隔離離線錯誤）
       let katexSuccess = true;
       if (previewContent.querySelector('.katex-math, .katex-math-block')) {
-        const { renderKatexMath } = await import('./renderer/katex');
-        katexSuccess = await renderKatexMath(previewContent);
+        try {
+          const { renderKatexMath, isKatexLoaded } = await import('./renderer/katex');
+          const katexOk = await renderKatexMath(previewContent);
+          if (isKatexLoaded()) {
+            markLazyFeatureLoaded('katex');
+            katexSuccess = katexOk;
+          } else if (!katexOk) {
+            notifyLazyFeatureLoadFailure('katex');
+          }
+        } catch (err) {
+          console.error('[Lazy Load] KaTeX 載入失敗:', err);
+          notifyLazyFeatureLoadFailure('katex');
+        }
       }
 
-      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表（傳入當前文件主題實際極性）
+      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表（獨立隔離離線錯誤並傳入當前主題極性）
       let mermaidSuccess = true;
       if (previewContent.querySelector('.mermaid-diagram')) {
-        const { renderMermaidDiagrams } = await import('./renderer/mermaid');
-        mermaidSuccess = await renderMermaidDiagrams(
-          previewContent,
-          getActiveThemePolarity(currentTheme)
-        );
+        try {
+          const { renderMermaidDiagrams, isOndineLoaded } = await import('./renderer/mermaid');
+          const mermaidOk = await renderMermaidDiagrams(
+            previewContent,
+            getActiveThemePolarity(currentTheme)
+          );
+          if (isOndineLoaded()) {
+            markLazyFeatureLoaded('mermaid');
+            mermaidSuccess = mermaidOk;
+          } else if (!mermaidOk) {
+            notifyLazyFeatureLoadFailure('mermaid');
+          }
+        } catch (err) {
+          console.error('[Lazy Load] Mermaid 引擎載入失敗:', err);
+          notifyLazyFeatureLoadFailure('mermaid');
+        }
       }
       setRenderState((mermaidSuccess && katexSuccess) ? 'synced' : 'error');
     } catch (err) {
@@ -280,11 +316,15 @@ document.addEventListener('DOMContentLoaded', () => {
   setRenderState('synced');
   updateMetrics();
 
-  // 於瀏覽器閒置時預先載入 Markdown 解析渲染引擎，確保首次打字或貼上時極速反應
+  // 於瀏覽器閒置時預先載入精簡後之 Markdown 核心解析器，維持首次貼上零延遲且避免未處理拒絕
   if ('requestIdleCallback' in window) {
-    (window as any).requestIdleCallback(() => getMarkdownRenderer());
+    (window as any).requestIdleCallback(() => {
+      void getMarkdownRenderer().catch(() => {});
+    });
   } else {
-    setTimeout(getMarkdownRenderer, 400);
+    setTimeout(() => {
+      void getMarkdownRenderer().catch(() => {});
+    }, 400);
   }
 
   /**
@@ -341,10 +381,9 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('已切換介面為深色模式', 'info');
     }
 
-    // 僅在「預設」文件主題時同步預覽圖表極性與重繪；其餘主題自帶明暗、不受 Alt+T 影響
+    // 僅在「預設」文件主題時透過 doRender 同步預覽圖表極性與重繪；避免無圖表時無條件載入 mermaid
     if (getActiveThemeSnapshot().id === 'default') {
-      import('./renderer/mermaid').then(({ setMermaidTheme }) => setMermaidTheme(currentTheme));
-      doRender(getEditorValue());
+      void doRender(getEditorValue());
     }
   };
 

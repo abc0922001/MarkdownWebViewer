@@ -1,8 +1,15 @@
 import { defineConfig, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync, statSync } from 'fs';
 import { execSync } from 'child_process';
+import { join, relative } from 'path';
+import { fileURLToPath } from 'url';
 import { transform as transformCss } from 'lightningcss';
+import {
+  DEFAULT_MAX_PRECACHE_FILE_BYTES,
+  stripKatexLegacyFontSources,
+  validatePwaBuildArtifacts,
+} from './src/utils/build-guards.ts';
 
 /** 讀取 package.json 取得專案語意化版本號 */
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'));
@@ -128,6 +135,108 @@ function inlineCssPlugin(): Plugin {
 }
 
 /**
+ * 遞迴列出指定目錄下所有檔案之相對路徑（統一使用 `/` 分隔）與位元組大小。
+ *
+ * @param rootDir 目標根目錄絕對路徑
+ * @returns 相對路徑清單與大小對照表
+ */
+function collectDistFiles(rootDir: string): {
+  relativeFiles: string[];
+  fileSizesByRelPath: Record<string, number>;
+} {
+  const relativeFiles: string[] = [];
+  const fileSizesByRelPath: Record<string, number> = {};
+
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile()) {
+        const rel = relative(rootDir, fullPath).replace(/\\/g, '/');
+        relativeFiles.push(rel);
+        fileSizesByRelPath[rel] = statSync(fullPath).size;
+      }
+    }
+  };
+
+  walk(rootDir);
+  return { relativeFiles, fileSizesByRelPath };
+}
+
+/**
+ * 自訂 Vite 外掛：於正式 build 模式剝除 `katex.min.css` 中的 `.woff` 與 `.ttf` fallback，
+ * 僅保留現代瀏覽器所需之 `.woff2`（不影響獨立 HTML 匯出之 jsDelivr KaTeX CSS `<link>`）。
+ *
+ * 若上游 CSS 結構變更或未成功攔截轉換，將直接拋錯中止建置。
+ *
+ * @returns Vite 外掛實例物件
+ */
+function stripKatexLegacyFontsPlugin(): Plugin {
+  let transformed = false;
+  return {
+    name: 'strip-katex-legacy-fonts',
+    enforce: 'pre',
+    apply: 'build',
+    buildStart() {
+      transformed = false;
+    },
+    transform(code, id) {
+      const cleanId = id.split('?')[0].replace(/\\/g, '/');
+      if (cleanId.endsWith('/node_modules/katex/dist/katex.min.css')) {
+        transformed = true;
+        return { code: stripKatexLegacyFontSources(code), map: null };
+      }
+      return null;
+    },
+    generateBundle(_options, bundle) {
+      if (!transformed) {
+        throw new Error(
+          '[katex-woff2-only] 建置期間未攔截到 katex.min.css，請檢查匯入路徑或外掛順序'
+        );
+      }
+      const legacyAssets = Object.keys(bundle).filter((name) => /\.(?:woff|ttf)$/i.test(name));
+      if (legacyAssets.length > 0) {
+        throw new Error(
+          `[katex-woff2-only] 產物 bundle 仍包含舊格式字型資產：${legacyAssets.join(', ')}`
+        );
+      }
+    },
+  };
+}
+
+/**
+ * 自訂 Vite 外掛：於 `VitePWA` 產出 `dist/sw.js` 後執行建置完整性硬性斷言。
+ *
+ * 確保無重複 Precache 項目、核心靜態檔與 `html-exporter` 各保留 1 筆、
+ * 按需懶載入資產零外洩、單檔不超過 2 MiB，且 `dist/` 無殘留 `.woff` / `.ttf` 檔案。
+ *
+ * @returns Vite 外掛實例物件
+ */
+function verifyPwaPrecachePlugin(): Plugin {
+  return {
+    name: 'verify-pwa-precache',
+    enforce: 'post',
+    apply: 'build',
+    closeBundle: {
+      order: 'post',
+      sequential: true,
+      handler() {
+        const distDir = fileURLToPath(new URL('./dist', import.meta.url));
+        const swContent = readFileSync(join(distDir, 'sw.js'), 'utf-8');
+        const { relativeFiles, fileSizesByRelPath } = collectDistFiles(distDir);
+        validatePwaBuildArtifacts({
+          swContent,
+          distRelativeFiles: relativeFiles,
+          fileSizesByRelPath,
+          maxPrecacheFileBytes: DEFAULT_MAX_PRECACHE_FILE_BYTES,
+        });
+      },
+    },
+  };
+}
+
+/**
  * Vite 專案建置與開發伺服器設定。
  */
 export default defineConfig({
@@ -139,12 +248,16 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(buildTime),
   },
   plugins: [
+    stripKatexLegacyFontsPlugin(),
     splitDocStylesPlugin(),
     inlineCssPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt'],
+      // 由 workbox.globPatterns 單一管道收集 public/ 靜態檔與 manifest 圖示，避免重複登錄 Precache
+      includeManifestIcons: false,
+      // 超過 maximumFileSizeToCacheInBytes 時直接拋錯中止 build，絕不靜默跳過
+      showMaximumFileSizeToCacheInBytesWarning: false,
       manifest: {
         name: 'Markdown & Mermaid Web Viewer',
         short_name: 'Markdown Viewer',
@@ -177,12 +290,36 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,txt,woff,woff2,ttf,wasm}'],
-        // 放寬預快取大小上限至 5MB，確保動態分割之大型 Ondine WASM 與 KaTeX 模組得以順利預先快取
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        // 官方 mermaid Fallback Chunks 與按需文件主題 Chunks 排除於安裝期預快取外，改走執行期 CacheFirst
-        globIgnores: ['**/mermaid-fallback-*.js', '**/doc-theme-*.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}'],
+        // 收斂單檔預快取上限至 2 MiB，超限即令 build 失敗
+        maximumFileSizeToCacheInBytes: DEFAULT_MAX_PRECACHE_FILE_BYTES,
+        // 所有按需懶載入模組排除於安裝期預快取外，改走執行期 CacheFirst（保留 html-exporter 於 Precache）
+        globIgnores: [
+          '**/mermaid-fallback-*.js',
+          '**/mermaid-*.js',
+          '**/doc-theme-*.js',
+          '**/katex-*.js',
+          '**/katex-*.css',
+          '**/highlight-*.js',
+          '**/png-exporter-*.js',
+          '**/html-to-image-*.js',
+        ],
         runtimeCaching: [
+          {
+            // Ondine WASM 與圖表載入器：首次渲染圖表才下載，快取後離線可用
+            urlPattern: /\/assets\/(?:[^/?#]+\.wasm|mermaid-(?!fallback-)[^/?#]+\.js)(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ondine-diagram-assets',
+              expiration: {
+                maxEntries: 8,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
           {
             // 曾於連線狀態載入過之 Fallback Chunk 會被快取，供後續離線使用
             urlPattern: /\/assets\/mermaid-fallback-[^/?#]+\.js(?:\?.*)?$/i,
@@ -191,6 +328,51 @@ export default defineConfig({
               cacheName: 'mermaid-fallback-chunks',
               expiration: {
                 maxEntries: 48,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
+          {
+            // KaTeX JS / CSS / WOFF2 字型：首次出現數學公式才下載，快取後離線可用
+            urlPattern: /\/assets\/(?:katex-[^/?#]+\.(?:js|css)|KaTeX_[^/?#]+\.woff2)(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'katex-assets',
+              expiration: {
+                maxEntries: 32,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
+          {
+            // Highlight.js 語法高亮 Chunk：首次出現帶語言標籤之程式碼區塊才下載
+            urlPattern: /\/assets\/highlight-[^/?#]+\.js(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'highlight-chunks',
+              expiration: {
+                maxEntries: 8,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
+          {
+            // PNG 匯出器與 html-to-image：首次點擊匯出 PNG 才下載
+            urlPattern: /\/assets\/(?:png-exporter|html-to-image)-[^/?#]+\.js(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'png-exporter-chunks',
+              expiration: {
+                maxEntries: 8,
                 maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
               },
               cacheableResponse: {
@@ -248,6 +430,7 @@ export default defineConfig({
         ],
       },
     }),
+    verifyPwaPrecachePlugin(),
   ],
   build: {
     target: 'esnext',
@@ -305,6 +488,9 @@ export default defineConfig({
             normalizedId.endsWith('/src/renderer/code-highlight.ts')
           ) {
             return 'highlight';
+          }
+          if (normalizedId.includes('/node_modules/html-to-image/')) {
+            return 'html-to-image';
           }
         },
       },

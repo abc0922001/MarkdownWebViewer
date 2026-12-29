@@ -83,6 +83,25 @@ describe('Mermaid / Ondine Renderer (主題切換與圖表渲染防護)', () => 
       expect(svg?.textContent).toContain('結束');
     });
 
+    it('先切換至深色主題後首次貼入圖表，應正確吃到 dark 主題標記', async () => {
+      document.documentElement.className = 'light';
+      setMermaidTheme('light');
+
+      // 模擬使用者先將介面切換為深色主題，隨後才首次渲染新貼入之圖表
+      document.documentElement.className = 'dark';
+      const container = document.createElement('div');
+      const diagramEl = document.createElement('div');
+      diagramEl.className = 'mermaid-diagram';
+      diagramEl.dataset.raw = encodeURIComponent('graph TD\nX[深色] --> Y[套用]');
+      container.appendChild(diagramEl);
+      document.body.appendChild(container);
+
+      const ok = await renderMermaidDiagrams(container, 'dark');
+      expect(ok).toBe(true);
+      expect(diagramEl.dataset.theme).toBe('dark');
+      expect(diagramEl.querySelector('svg')?.getAttribute('data-theme')).toBe('dark');
+    });
+
     it('切換至深色主題後，應自動套用 dark 主題標記並渲染 Ondine SVG', async () => {
       document.documentElement.className = 'dark';
 

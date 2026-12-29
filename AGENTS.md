@@ -35,7 +35,7 @@
 | 領域 / 模組 | 選用技術 | 版本 | 職責與架構選型理由 |
 | :--- | :--- | :--- | :--- |
 | **建置工具 / 語言** | Vite + TypeScript | Vite 8.4 / TS 7.1 | 極速 HMR、原生 ES 模組、Rollup 自訂分包與靜態型別安全 |
-| **PWA / Service Worker** | vite-plugin-pwa | 2.0.x | 基於 Workbox 自動處理產物雜湊預快取清單（含 `.wasm`，上限放寬至 5MB）、Google Fonts 執行期快取與背景無感更新 |
+| **PWA / Service Worker** | vite-plugin-pwa | 2.0.x | 基於 Workbox 僅預快取核心 Shell/編輯器/Markdown 核心/HTML 匯出器與唯一靜態檔（2 MiB 硬上限，超限與重複直接失敗）；所有按需懶載入資產排除預快取並改走執行期 `CacheFirst` |
 | **編輯器核心** | CodeMirror 6 | 6.x | 模組化設計、輕量，透過 `Compartment` 支援不重建 DOM 的主題、語法高亮與自動換行動態重配（直接相依為 `@codemirror/*` 子套件與 `@lezer/highlight` 語法高亮標籤） |
 | **Markdown 解析** | markdown-it | 15.2.x | 高效符合 CommonMark/GFM 規範，透過自訂 AST 外掛擴充 LaTeX 公式、GFM Alerts 與 Tasklists |
 | **向量圖表編譯** | Ondine (`wevm/ondine`) + mermaid (Fallback) | 0.0.3 / 13.0.0 | **主力採用 Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，搭配 210B 掛載 Runtime (`ondine`) 與 `--ondine-*` 零延遲主題切換；當遇到 Ondine 尚未支援之冷門語法或圖表類型時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23） |
@@ -104,9 +104,12 @@ MarkdownWebViewer/
 │   │   ├── manager.test.ts             # 文件主題載入、快取、競態、離線降級、解耦、零持久化與鍵盤操作測試
 │   │   └── registry.ts                 # DOC_THEMES 宣告表與共用 Google Fonts css2 URL 唯一來源
 │   ├── utils/
+│   │   ├── build-guards.ts             # 建置期純函式防呆：KaTeX 舊字型剝除與 PWA Precache 完整性斷言
+│   │   ├── build-guards.test.ts        # 建置期字型剝除、Precache 防呆與離線單次 Toast 節流測試
 │   │   ├── debounce.ts                 # 120ms 防彈跳排程器
 │   │   ├── formatter.ts                # AI / Gemini Markdown 壞格式智慧修復引擎 (11 大階段管線)
 │   │   ├── formatter.test.ts           # 自動修正引擎完整回歸測試套件 (涵蓋雙重連結、粗體連結錯位、巢狀縮排、斜體保護、表格與數學符號)
+│   │   ├── lazy-notice.ts              # 按需模組離線載入失敗單次 Toast 節流與恢復重置模組
 │   │   ├── sample.ts                   # 初始範例 Markdown 模板 (含流程圖、時序圖、表格、程式碼、公式、GFM Alerts)
 │   │   ├── toast.ts                    # 非侵入式 Toast 輕量通知模組 (支援 success / info / error)
 │   │   ├── version.ts                  # 全站版本號、Commit 雜湊、建置時間注入與 Service Worker 快取更新檢查模組
@@ -133,7 +136,12 @@ MarkdownWebViewer/
 * **CodeMirror 6 即刻掛載與零阻力輸入 (Zero-Friction UX)**：
   * 網頁啟動時立即初始化 `MarkdownEditor` 並執行 `editor.focus()`。
   * 綁定全域 `paste` 監聽器與全域 `keydown` 可列印字元轉發：當焦點不在 `<input>` / `<textarea>` 且不在編輯器內（例如剛切換至「純瀏覽」模式或點擊空白處）時，使用者直接按 `Ctrl/Cmd + V` 貼上或打字，內容會自動寫入編輯器並觸發預覽更新。
-* **Markdown 解析器閒置預擷取**：透過 `requestIdleCallback`（降級為 `setTimeout(..., 50)`）於背景預先載入 `src/renderer/markdown.ts`。
+* **Markdown 解析器閒置預擷取**：保留 `requestIdleCallback`（降級為 `setTimeout(..., 400)`）於背景預先載入已精簡至約 149 KB 之 `src/renderer/markdown.ts`（`getMarkdownRenderer` 失敗時重置 Promise 並補齊 `.catch(() => {})`，確保首次貼上零延遲且無未處理拒絕）。
+* **PWA Precache 瘦身與離線錯誤隔離 (`vite.config.ts`, `src/utils/build-guards.ts`, `src/utils/lazy-notice.ts`)**：
+  * 移除 `includeAssets` 並設 `includeManifestIcons: false`，統一由 `globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}']` 單一管道收集以消除 `public/` 靜態檔重複登錄；`maximumFileSizeToCacheInBytes` 收斂為 2 MiB 且 `showMaximumFileSizeToCacheInBytesWarning: false`（超限即令 build 失敗）。
+  * `stripKatexLegacyFontsPlugin` 於 build 階段自 `katex.min.css` 嚴格剝除 `.woff`/`.ttf`（僅留 `.woff2`，不影響獨立 HTML 匯出之 jsDelivr CDN `<link>`），上游格式變動立即拋錯；`verifyPwaPrecachePlugin` 於 `closeBundle` 斷言零重複、6 個靜態檔與 `html-exporter` 各保留 1 筆、懶載入資產零外洩、且 `dist/` 無 `.woff`/`.ttf`。
+  * `ondine-diagram-assets`、`mermaid-fallback-chunks`、`katex-assets`、`highlight-chunks`、`png-exporter-chunks`、`doc-theme-chunks` 全部排除 Precache 改走執行期 `CacheFirst`（`statuses: [200]`），`html-to-image` 獨立命名為 `html-to-image-*.js`。
+  * `doRender` 將 `code-highlight`、`katex`、`mermaid` 包裹於各自獨立 `try/catch` 中，搭配 `lazy-notice.ts` 確保同一模組連續離線失敗僅首次跳出 1 次 Toast，且連線恢復載入成功後自動重置旗標；`toggleTheme()` 不再無條件 `import('./renderer/mermaid')`。
 * **建置期 CSS 內嵌與版本替換 (`inlineCssPlugin` in `vite.config.ts`)**：
   * 於 `transformIndexHtml` 階段將 `%APP_VERSION%` 替換為 `pkg.version`，並將產出的 `.css` 資產直接替換為 `<style>...</style>` 內嵌標籤，隨後自 bundle 中移除獨立 CSS 檔案。
   * 透過 Vite `define` 注入 `__APP_VERSION__`、`__COMMIT_HASH__`（由 `git rev-parse --short HEAD` 取得）與 `__BUILD_TIME__`。

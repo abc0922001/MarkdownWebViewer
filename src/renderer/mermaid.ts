@@ -102,6 +102,15 @@ function getMermaidFallbackConfig(theme: 'dark' | 'light'): InitializeConfig {
 }
 
 /**
+ * 查詢 Ondine WASM 圖表編譯器是否已完成載入與初始化。
+ *
+ * @returns 已載入回傳 true，否則回傳 false
+ */
+export function isOndineLoaded(): boolean {
+  return ondineRenderer !== null;
+}
+
+/**
  * 查詢官方 Mermaid Fallback 渲染器是否已完成載入與初始化。
  *
  * @returns 已載入回傳 true，否則回傳 false
