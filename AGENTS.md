@@ -36,14 +36,14 @@
 | :--- | :--- | :--- | :--- |
 | **建置工具 / 語言** | Vite + TypeScript | Vite 8.4 / TS 7.1 | 極速 HMR、原生 ES 模組、Rollup 自訂分包與靜態型別安全 |
 | **PWA / Service Worker** | vite-plugin-pwa | 2.0.x | 基於 Workbox 自動處理產物雜湊預快取清單（含 `.wasm`，上限放寬至 5MB）、Google Fonts 執行期快取與背景無感更新 |
-| **編輯器核心** | CodeMirror 6 | 6.x | 模組化設計、輕量，透過 `Compartment` 支援不重建 DOM 的主題、語法高亮與自動換行動態重配 |
+| **編輯器核心** | CodeMirror 6 | 6.x | 模組化設計、輕量，透過 `Compartment` 支援不重建 DOM 的主題、語法高亮與自動換行動態重配（直接相依為 `@codemirror/*` 子套件與 `@lezer/highlight` 語法高亮標籤） |
 | **Markdown 解析** | markdown-it | 15.2.x | 高效符合 CommonMark/GFM 規範，透過自訂 AST 外掛擴充 LaTeX 公式、GFM Alerts 與 Tasklists |
 | **向量圖表編譯** | Ondine (`wevm/ondine`) + mermaid (Fallback) | 0.0.3 / 13.0.0 | **主力採用 Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，搭配 210B 掛載 Runtime (`ondine`) 與 `--ondine-*` 零延遲主題切換；當遇到 Ondine 尚未支援之冷門語法或圖表類型時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23） |
 | **數學公式引擎** | KaTeX | 0.19.x | **動態延遲非同步載入（Dynamic Import）**，出版級 LaTeX 數學排版，未含公式時維持 0 KB 負擔 |
 | **程式碼語法高亮** | highlight.js | 11.13.x | 採用 `lib/common` 語言子集打包以最小化體積，支援深/淺雙主題色彩 |
 | **安全消毒過濾** | DOMPurify | 3.5.x | 嚴格防禦 XSS 攻擊，自訂 SVG、MathML 與 `data-*` 屬性白名單保留向量圖表與公式節點 |
 | **圖片渲染引擎** | html-to-image | 2.3.x | **動態延遲非同步載入**，於離屏沙盒深層複製並無損繪製 3x Retina 超高解析度 PNG 長圖 |
-| **圖示庫** | lucide | 1.96.x | 簡約 SVG 圖示，用於 GitHub Alerts 標題圖示與介面控制 |
+| **介面與警示圖示** | 內嵌 SVG（Lucide 風格） | 零外部相依 | 以純靜態 SVG 字串內嵌於 `index.html` 與 GFM Alerts 標題圖示，免除外部圖示套件相依 |
 | **程式碼壓縮** | terser | 5.51.x | 生產環境 Minification，自動清除 `debugger` 符號以縮減產物體積 |
 | **單元測試框架** | Vitest + jsdom | Vitest 5.1 / jsdom 31 | 完整涵蓋格式修復、AST 解析、Ondine WASM 圖表、KaTeX、匯出器、版面狀態機與版本檢查之自動化測試 |
 | **CI/CD 自動化** | GitHub Actions | v5 / v7 (Node 26 LTS) | Push 至 `main` 分支自動執行 `npm run build` 並部署至 GitHub Pages |
