@@ -88,7 +88,7 @@ export function exportHtml(
   }
   if (hasKatex) {
     externalLinks.push(
-      '  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css">'
+      '  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">'
     );
   }
   const externalLinksBlock = externalLinks.length > 0 ? `${externalLinks.join('\n')}\n` : '';

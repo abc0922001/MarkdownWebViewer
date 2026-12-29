@@ -147,13 +147,20 @@ describe('HTML Exporter (exportHtml 單一來源與主題一致性)', () => {
     expect(() => exportHtml(container, '失敗測試', 'light')).toThrow(/doc-base-css/);
   });
 
-  it('當渲染內容包含 KaTeX 數學公式時，匯出 HTML 應自動注入 KaTeX 樣式表連結', async () => {
+  it('當渲染內容包含 KaTeX 數學公式時，匯出 HTML 應自動注入與 package.json 版本一致之 KaTeX CDN 樣式表連結', async () => {
+    const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf-8')) as {
+      dependencies: Record<string, string>;
+    };
+    const installedKatexVersion = pkg.dependencies.katex.replace(/^[~^]/, '');
+
     const container = document.createElement('div');
     container.innerHTML = '<p>公式：<span class="katex"><span class="katex-html">E = mc^2</span></span></p>';
 
     exportHtml(container, '數學文件');
     const htmlText = await (createdBlob as Blob).text();
-    expect(htmlText).toContain('katex.min.css');
+    expect(htmlText).toContain(
+      `https://cdn.jsdelivr.net/npm/katex@${installedKatexVersion}/dist/katex.min.css`
+    );
     expect(htmlText).toContain('.katex-display-wrapper');
     expect(htmlText).toContain('.katex .katex-mathml');
   });

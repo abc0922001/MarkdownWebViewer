@@ -79,8 +79,8 @@ MarkdownWebViewer/
 │   ├── renderer/
 │   │   ├── code-highlight.ts           # Highlight.js 按需動態載入、同步註冊、原地補色、未知語言收斂與失敗重試
 │   │   ├── code-highlight.test.ts      # Highlight.js 懶載入、降級結構一致性、未知語言與離線重試單元測試
-│   │   ├── katex.ts                    # 依需求動態載入 katex、防競態 Token、錯誤邊界、數學公式渲染
-│   │   ├── katex.test.ts               # KaTeX 渲染管線與錯誤防禦單元測試
+│   │   ├── katex.ts                    # 依需求動態載入 katex、512 筆記憶體 LRU 快取、失敗重試與錯誤邊界
+│   │   ├── katex.test.ts               # KaTeX 渲染管線、快取淘汰、失敗重試與錯誤防禦單元測試
 │   │   ├── markdown.ts                 # markdown-it 實例、可註冊高亮掛鉤、GFM Alerts/Tasklists 外掛、LaTeX 解析、DOMPurify 消毒
 │   │   ├── markdown.test.ts            # Markdown 解析、GFM Alerts 巢狀、公式識別與 XSS 消毒單元測試
 │   │   ├── mermaid.ts                  # 雙層圖表渲染管線：Ondine (Rust WASM) 主力 + 官方 mermaid 懶載入 Fallback + RenderError 錯誤邊界
@@ -157,7 +157,7 @@ MarkdownWebViewer/
 ### 3. Markdown AST 擴充、KaTeX 動態渲染與 DOMPurify 消毒 (`src/renderer/markdown.ts`, `src/renderer/katex.ts`)
 * **`mathPlugin`（自訂 LaTeX 數學公式 AST 外掛）**：
   * Inline 規則精準辨識 `$formula$`，嚴格檢查開啟 `$` 後不可為空白或數字、閉合 `$` 前不可為空白且後不可緊接數字，徹底防禦 `$20 and $30` 等貨幣金額誤判；同時優先支援 GitHub 風格反引號定界行內公式（`` $`formula`$ `` 與多反引號 `` $``formula``$ ``），精準剝除定界反引號，且若首個同長度閉合反引號後未緊接 `$`（如 `` $`100` 元 ``）則立即退出交回原生 `backticks` 規則（Issue #22）。
-  * Block 規則辨識單行 `$$...$$` 與跨行 `$$...$$` 展示區塊，並透過 `fence` 規則攔截大小寫不敏感之圍欄式 ```` ```math ```` / `~~~math` 區塊（Issue #21，共用 `renderMathBlockHtml`，不誤攔截 `latex` / `tex`），轉譯為帶有 `data-math` 屬性之預留節點，交由 `src/renderer/katex.ts` 以 `import('katex')` 非同步渲染。
+  * Block 規則辨識單行 `$$...$$` 與跨行 `$$...$$` 展示區塊，並透過 `fence` 規則攔截大小寫不敏感之圍欄式 ```` ```math ```` / `~~~math` 區塊（Issue #21，共用 `renderMathBlockHtml`，不誤攔截 `latex` / `tex`），轉譯為帶有 `data-math` 屬性之預留節點，交由 `src/renderer/katex.ts` 以 `import('katex')` 非同步渲染；內部採用 512 筆上限之純記憶體 LRU `Map` 快取（鍵值區分 `inline:` 與 `block:`，嚴格符合 Zero-Persistence）並於載入失敗時清除 Promise 以便重試；獨立 HTML 匯出之 jsDelivr KaTeX CSS CDN 版號固定對齊 `package.json` 之 `dependencies.katex`（`0.19.1`），並由 `html-exporter.test.ts` 契約測試防漂移。
 * **`gfmAlertsPlugin`（自訂 GitHub 風格提示框 AST 外掛）**：
   * 於 `markdown-it` Core 階段掃描 `blockquote_open` Token，辨識首段開頭之 `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]`，注入對應 `.markdown-alert-*` 類別與 Lucide SVG 圖示，完整支援內部巢狀清單、表格與程式碼區塊。
 * **`gfmTasklistsPlugin`（自訂待辦核取方塊外掛）**：

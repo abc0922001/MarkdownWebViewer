@@ -1,11 +1,24 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { renderKatexMath, getKatexInstance } from './katex';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  renderKatexMath,
+  getKatexInstance,
+  isKatexLoaded,
+  setKatexLoader,
+  clearKatexCacheForTest,
+  getKatexCacheSizeForTest,
+} from './katex';
 
 describe('KaTeX 數學公式動態渲染模組 (renderKatexMath)', () => {
   let container: HTMLDivElement;
 
   beforeEach(() => {
     container = document.createElement('div');
+    clearKatexCacheForTest();
+  });
+
+  afterEach(() => {
+    setKatexLoader(null);
+    vi.restoreAllMocks();
   });
 
   it('當容器無任何公式標籤時，應直接回傳 true 且不進行多餘運算', async () => {
@@ -200,5 +213,76 @@ $$\\lambda = 0.5$$`;
 
     expect(mathNodes[0].textContent).toContain('VO');
     expect(mathNodes[2].textContent).toContain('%HRR');
+  });
+
+  it('重複渲染相同公式應命中純記憶體快取，不重複呼叫 renderToString', async () => {
+    const katex = await getKatexInstance();
+    const renderSpy = vi.spyOn(katex, 'renderToString');
+
+    const formula = 'a^2 + b^2 = c^2';
+    container.innerHTML = `<span class="katex-math" data-math="${encodeURIComponent(formula)}">${formula}</span>`;
+
+    expect(await renderKatexMath(container)).toBe(true);
+    expect(renderSpy).toHaveBeenCalledTimes(1);
+    expect(getKatexCacheSizeForTest()).toBe(1);
+
+    // 再度渲染相同行內公式應直接取用快取
+    container.innerHTML = `<span class="katex-math" data-math="${encodeURIComponent(formula)}">${formula}</span>`;
+    expect(await renderKatexMath(container)).toBe(true);
+    expect(renderSpy).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.katex-html')).not.toBeNull();
+  });
+
+  it('行內與展示區塊公式即使字串相同亦應以獨立鍵值快取', async () => {
+    const katex = await getKatexInstance();
+    const renderSpy = vi.spyOn(katex, 'renderToString');
+
+    const formula = 'x = 1';
+    container.innerHTML = [
+      `<span id="inl" class="katex-math" data-math="${encodeURIComponent(formula)}">${formula}</span>`,
+      `<div id="blk" class="katex-math-block" data-math="${encodeURIComponent(formula)}">${formula}</div>`,
+    ].join('');
+
+    expect(await renderKatexMath(container)).toBe(true);
+    expect(renderSpy).toHaveBeenCalledTimes(2);
+    expect(getKatexCacheSizeForTest()).toBe(2);
+    expect(container.querySelector('#inl .katex-display')).toBeNull();
+    expect(container.querySelector('#blk .katex-display')).not.toBeNull();
+  });
+
+  it('純記憶體快取應具備 512 筆上限，超過時淘汰最舊項目', async () => {
+    const nodesHtml = Array.from({ length: 520 }, (_, i) => {
+      const f = `x_{${i}}`;
+      return `<span class="katex-math" data-math="${encodeURIComponent(f)}">${f}</span>`;
+    }).join('');
+    container.innerHTML = nodesHtml;
+
+    expect(await renderKatexMath(container)).toBe(true);
+    expect(getKatexCacheSizeForTest()).toBe(512);
+  });
+
+  it('離線載入失敗後應清除 Promise 快取，連線恢復後可自動重試成功', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const realKatex = (await import('katex')).default;
+    const flakyLoader = vi
+      .fn<() => Promise<typeof realKatex>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(realKatex);
+
+    setKatexLoader(flakyLoader);
+
+    const formula = 'E = mc^2';
+    container.innerHTML = `<span class="katex-math" data-math="${encodeURIComponent(formula)}">${formula}</span>`;
+
+    const firstOk = await renderKatexMath(container);
+    expect(firstOk).toBe(false);
+    expect(isKatexLoaded()).toBe(false);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+
+    const secondOk = await renderKatexMath(container);
+    expect(secondOk).toBe(true);
+    expect(isKatexLoaded()).toBe(true);
+    expect(flakyLoader).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('.katex-html')).not.toBeNull();
   });
 });
