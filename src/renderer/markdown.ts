@@ -6,8 +6,22 @@ import MarkdownIt, {
   type Token,
   type RendererRule,
 } from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import type { HLJSApi } from 'highlight.js';
 import DOMPurify from 'dompurify';
+
+/** 已按需載入並註冊之 Highlight.js 實例（未載入前為 null） */
+let registeredHljs: HLJSApi | null = null;
+
+/**
+ * 註冊或重置已載入之 Highlight.js 語法高亮實例。
+ *
+ * 一旦完成註冊，後續 `renderMarkdownToHtml` 將於 `markdown-it` 渲染階段直接同步上色，避免重繪閃爍。
+ *
+ * @param instance Highlight.js API 實例，傳入 null 可重置為未載入狀態（供測試使用）
+ */
+export function registerMarkdownHighlighter(instance: HLJSApi | null): void {
+  registeredHljs = instance;
+}
 
 /**
  * 支援之 GitHub Alerts 類型清單。
@@ -548,17 +562,28 @@ const md: MarkdownItType = new MarkdownIt({
   typographer: true,
   breaks: true,
   highlight(str: string, lang: string): string {
-    // 透過 Highlight.js 進行程式碼語法高亮
-    if (lang && hljs.getLanguage(lang)) {
+    const cleanLang = lang ? lang.trim() : '';
+    if (!cleanLang) {
+      return `<pre class="hljs"><code>${escapeHtml(str)}</code></pre>`;
+    }
+
+    const safeLang = escapeHtml(cleanLang);
+
+    // 尚未按需載入 Highlight.js 時，輸出與上色版相同之版面結構與純文字內容，並標記待補色屬性
+    if (!registeredHljs) {
+      return `<pre class="hljs"><code class="language-${safeLang}" data-hljs-lang="${safeLang}">${escapeHtml(str)}</code></pre>`;
+    }
+
+    if (registeredHljs.getLanguage(cleanLang)) {
       try {
-        return `<pre class="hljs"><code class="language-${lang}">${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`;
+        return `<pre class="hljs"><code class="language-${safeLang}">${registeredHljs.highlight(str, { language: cleanLang, ignoreIllegals: true }).value}</code></pre>`;
       } catch {
         // 若著色過程發生解析錯誤，降級為純文字逸出處理
       }
     }
 
-    // 未指定語言或不支援之語言降級輸出
-    return `<pre class="hljs"><code>${escapeHtml(str)}</code></pre>`;
+    // 不支援之未知語言或著色異常降級輸出：不標記 data-hljs-lang，避免後續編輯重複觸發載入
+    return `<pre class="hljs"><code class="language-${safeLang}">${escapeHtml(str)}</code></pre>`;
   },
 });
 
@@ -686,6 +711,7 @@ export function renderMarkdownToHtml(markdown: string): string {
       'points',
       'data-raw',
       'data-math',
+      'data-hljs-lang',
       'transform',
       'clip-path',
       'marker-start',

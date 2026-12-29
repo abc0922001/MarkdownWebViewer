@@ -150,9 +150,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setRenderState('rendering');
     try {
-      const { renderMarkdownToHtml } = await getMarkdownRenderer();
+      const { renderMarkdownToHtml, registerMarkdownHighlighter } = await getMarkdownRenderer();
       const html = renderMarkdownToHtml(markdownText);
       previewContent.innerHTML = html;
+
+      // 僅於解析結果中包含帶語言標籤且尚待上色之程式碼區塊時才動態載入 Highlight.js
+      if (previewContent.querySelector('code[data-hljs-lang]')) {
+        const { renderCodeHighlight } = await import('./renderer/code-highlight');
+        await renderCodeHighlight(previewContent, registerMarkdownHighlighter);
+      }
 
       // 僅於解析結果中包含 LaTeX 數學公式時才動態載入並渲染 KaTeX
       let katexSuccess = true;

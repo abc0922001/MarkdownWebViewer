@@ -300,6 +300,12 @@ export default defineConfig({
           if (id.includes('katex')) {
             return 'katex';
           }
+          if (
+            normalizedId.includes('/node_modules/highlight.js/') ||
+            normalizedId.endsWith('/src/renderer/code-highlight.ts')
+          ) {
+            return 'highlight';
+          }
         },
       },
     },

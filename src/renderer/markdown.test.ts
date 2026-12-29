@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { renderMarkdownToHtml } from './markdown';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { renderMarkdownToHtml, registerMarkdownHighlighter } from './markdown';
+import { ensureCodeHighlighterLoaded } from './code-highlight';
 
 describe('Markdown Renderer (GFM & Alerts & Tasklists)', () => {
+  beforeAll(async () => {
+    await ensureCodeHighlighterLoaded(registerMarkdownHighlighter);
+  });
   it('應正確解析基礎 Markdown 語法（標題、段落、粗體、斜體、刪除線）', () => {
     const md = '# 標題 1\n\n這是**粗體**與*斜體*以及~~刪除線~~。';
     const html = renderMarkdownToHtml(md);

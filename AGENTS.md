@@ -40,7 +40,7 @@
 | **Markdown 解析** | markdown-it | 15.2.x | 高效符合 CommonMark/GFM 規範，透過自訂 AST 外掛擴充 LaTeX 公式、GFM Alerts 與 Tasklists |
 | **向量圖表編譯** | Ondine (`wevm/ondine`) + mermaid (Fallback) | 0.0.3 / 13.0.0 | **主力採用 Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，搭配 210B 掛載 Runtime (`ondine`) 與 `--ondine-*` 零延遲主題切換；當遇到 Ondine 尚未支援之冷門語法或圖表類型時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23） |
 | **數學公式引擎** | KaTeX | 0.19.x | **動態延遲非同步載入（Dynamic Import）**，出版級 LaTeX 數學排版，未含公式時維持 0 KB 負擔 |
-| **程式碼語法高亮** | highlight.js | 11.13.x | 採用 `lib/common` 語言子集打包以最小化體積，支援深/淺雙主題色彩 |
+| **程式碼語法高亮** | highlight.js | 11.13.x | **動態延遲非同步載入（`code-highlight.ts`）**，採用 `lib/common` 語言子集獨立分包為 `highlight-*.js`，僅於預覽出現帶語言標籤之程式碼區塊時載入並原地補色 |
 | **安全消毒過濾** | DOMPurify | 3.5.x | 嚴格防禦 XSS 攻擊，自訂 SVG、MathML 與 `data-*` 屬性白名單保留向量圖表與公式節點 |
 | **圖片渲染引擎** | html-to-image | 2.3.x | **動態延遲非同步載入**，於離屏沙盒深層複製並無損繪製 3x Retina 超高解析度 PNG 長圖 |
 | **介面與警示圖示** | 內嵌 SVG（Lucide 風格） | 零外部相依 | 以純靜態 SVG 字串內嵌於 `index.html` 與 GFM Alerts 標題圖示，免除外部圖示套件相依 |
@@ -77,9 +77,11 @@ MarkdownWebViewer/
 │   │   ├── switcher.test.ts            # 版面切換器與閱讀模式狀態機單元測試
 │   │   └── sync-scroll.ts              # 雙向等比捲動同步與 isEditorScrolling / isPreviewScrolling 互斥鎖 (rAF 節流)
 │   ├── renderer/
+│   │   ├── code-highlight.ts           # Highlight.js 按需動態載入、同步註冊、原地補色、未知語言收斂與失敗重試
+│   │   ├── code-highlight.test.ts      # Highlight.js 懶載入、降級結構一致性、未知語言與離線重試單元測試
 │   │   ├── katex.ts                    # 依需求動態載入 katex、防競態 Token、錯誤邊界、數學公式渲染
 │   │   ├── katex.test.ts               # KaTeX 渲染管線與錯誤防禦單元測試
-│   │   ├── markdown.ts                 # markdown-it 實例、Highlight.js 著色、GFM Alerts/Tasklists 外掛、LaTeX 解析、DOMPurify 消毒
+│   │   ├── markdown.ts                 # markdown-it 實例、可註冊高亮掛鉤、GFM Alerts/Tasklists 外掛、LaTeX 解析、DOMPurify 消毒
 │   │   ├── markdown.test.ts            # Markdown 解析、GFM Alerts 巢狀、公式識別與 XSS 消毒單元測試
 │   │   ├── mermaid.ts                  # 雙層圖表渲染管線：Ondine (Rust WASM) 主力 + 官方 mermaid 懶載入 Fallback + RenderError 錯誤邊界
 │   │   └── mermaid.test.ts             # Ondine 與官方 mermaid Fallback 圖表編譯、主題切換、隔離與離線恢復單元測試
@@ -163,8 +165,12 @@ MarkdownWebViewer/
 * **`typographyPlugin`（數值與單位不換行外掛，`typography_nbsp`）**：
   * 掛載於 Core 規則 `inline` 階段後方，僅掃描 `inline` Token 之純 `text` 子節點，將「數值 + 單一半形空格（`\x20`）+ 常見中／英文或符號單位」（涵蓋儲存傳輸、時間頻率、CSS 單位、溫度度量與中文量詞）替換為 `\u00A0`（不換行空格）。
   * 嚴格跳過 `code_inline`、`math_inline`、`html_inline`、`fence`、連結 `href`、自動連結與原始行內 HTML `<code>` / `<kbd>` / `<samp>` / `<pre>` 區間，並透過 URL 優先匹配與左側負向後行斷言防禦裸網址、型號代碼（如 `MP3 個別音軌`、`UTF-8 個字元`）與版號（如 `1.3.8 項`）誤判。
+* **Highlight.js 按需懶載入與降級一致性 (`src/renderer/code-highlight.ts`)**：
+  * `markdown.ts` 不再靜態匯入 `highlight.js/lib/common`，改提供 `registerMarkdownHighlighter(instance)` 掛鉤；`vite.config.ts` 將 `highlight.js` 與 `code-highlight.ts` 獨立分包為 `highlight-*.js`，使核心 `markdown-*.js` 縮減約 54%。
+  * 尚未載入前，有語言標籤之程式碼區塊輸出 `<pre class="hljs"><code class="language-..." data-hljs-lang="...">`，版面、等寬字體與純文字複製行為與上色版完全一致（僅差色彩）；`code-highlight.ts` 載入完成後同步註冊實例供後續編輯零閃爍上色，並立即原地補上當前預覽色彩。
+  * 未知語言於載入後一律移除 `data-hljs-lang` 並維持純文字、不拋例外且不重複觸發載入；離線載入失敗會立即清除 `highlighterPromise` 以便連線恢復後重試。
 * **DOMPurify 白名單防護**：
-  * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤與 `data-raw`、`data-math`、`data-display`、`data-theme`、`tabindex`、`role`、`aria-label` 等自訂與無障礙屬性。
+  * 啟用 `svg: true, svgFilters: true, html: true`，並明確允許 MathML 標籤與 `data-raw`、`data-math`、`data-hljs-lang`、`data-display`、`data-theme`、`tabindex`、`role`、`aria-label` 等自訂與無障礙屬性。
 * **現代排版版心、中英自動留白與無障礙 `.table-wrapper`（`markdown.ts`, `tokens.css`, `preview.css`, `html-exporter.ts`, `png-exporter.ts`, `print.css`）**：
   * `md.renderer.rules.table_open` / `table_close` 將 GFM 表格封裝於 `<div class="table-wrapper" tabindex="0" role="region" aria-label="資料表格">`，內層維持原生 `display: table; inline-size: 100%` 與 `font-variant-numeric: tabular-nums`。
   * 透過 `@property --prose-measure` 於 `.markdown-body` 以各模式正文字號計算 `40ic` 向下繼承，搭配 `--breakout-measure` 統一驅動三種閱讀模式：`auto`（`14.5px`、`40ic = 580px` 純文字置中＋`960px` 寬元素破格）、`tablet`（`834px` / 內寬 `778px`、`14px`、`40ic = 560px` 純文字置中＋`100% = 778px` 破格）與 `mobile`（`412px` / 內寬 `380px`、`13px`、`min(100%, 40ic) = 380px` 貼合並縮小 `h2`–`h4` 親密性段距）；列印模式則重設為 `100%`。
