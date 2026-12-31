@@ -158,7 +158,7 @@ MarkdownWebViewer/
   * 在 `src/styles/preview.css` 的 `.markdown-body .mermaid-wrapper` 單一處集中將 `--pele-*` 對接至 `--doc-*` token（深色極性主題 `default` dark 與 `night` 以 `--doc-surface-elevated` 與 `color-mix` 承載節點與叢集層次），鎖定 `--pele-font` / `--pele-font-mono` 為系統字體，`--pele-radius: min(var(--doc-mermaid-radius), 6px)`；分類色票 `--pele-series-1..8` 維持 Pele 內建預設。
   * 五套文件主題切換與 `Alt+T` 深淺切換皆僅換 CSS 變數並透過 `syncPeleThemeAttributes` 原地更新 `data-theme`，**零重渲染 Pele SVG**；`Alt+T` 在 `default` 主題下僅當預覽區確實存在 `data-renderer="mermaid-fallback"` 節點時，才呼叫 `rerenderMermaidFallbacks` 重繪 fallback 圖表。
 * **官方 `mermaid` 按需 Fallback 備援 (Issue #23)**：
-  * 僅於 Pele 拋出例外（包含 `unsupported-diagram` 如 `zenuml`、`json`、`yaml`，或 Mermaid 13 新語法造成之 `syntax`）時，才動態呼叫 `import('mermaid')`（型別匯入限定於頂部 `import type`）以相同原始碼重試渲染一次，成功時標註 `data-renderer="mermaid-fallback"`，且嚴格對齊 `DESIGN.md` 深淺色 `themeVariables` 與 `print.css` `--mermaid-*` 列印覆寫變數。
+  * 僅於 Pele 拋出例外（包含 `unsupported-diagram` 如 `zenuml`、`json`、`yaml`，或 Mermaid 13 新語法造成之 `syntax`），或**標頭設定（YAML frontmatter / 前導 `%%{init}%%` 指令）明確啟用 `markdownAlwaysOn: true`**（Pele 對齊 Mermaid 12.1.0 尚未支援；僅掃描標頭避免內文字樣誤觸發）時，才動態呼叫 `import('mermaid')`（型別匯入限定於頂部 `import type`）以相同原始碼重試渲染一次，成功時標註 `data-renderer="mermaid-fallback"`，且嚴格對齊 `DESIGN.md` 深淺色 `themeVariables` 與 `print.css` `--mermaid-*` 列印覆寫變數。
   * 建置期於 `vite.config.ts` 的 `manualChunks` 將 `mermaid` / `@mermaid-js/*` 拆分至 `mermaid-fallback-core`、`mermaid-fallback-<diagram>` 與 `mermaid-fallback-ascii`；Workbox 透過 `globIgnores: ['**/mermaid-fallback-*.js']` 排除於安裝期預快取外，並以 `CacheFirst` 的 `runtimeCaching`（`mermaid-fallback-chunks`）快取曾載入過之 Fallback Chunks。
   * 若離線動態匯入失敗，會重置 `mermaidFallbackPromise = null` 以便恢復連線後重試。
 * **`PeleError` 精準錯誤邊界**：

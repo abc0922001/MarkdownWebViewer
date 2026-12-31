@@ -223,6 +223,73 @@ describe('Mermaid / Pele Renderer (主題切換、重排與官方 Fallback 防�
     const jsonCode = `json
   { "engine": "Pele", "fallback": "mermaid 13.0.0" }`;
 
+    it('含 markdownAlwaysOn: true 之 frontmatter 或 init 指令應主動轉交官方 mermaid 13 fallback；一般內文提及不得誤觸發', async () => {
+      setMermaidFallbackLoader(null);
+
+      const seqMarkdownFrontmatter = `---
+config:
+  sequence:
+    markdownAlwaysOn: true
+---
+sequenceDiagram
+  Alice->>Bob: Send **signed** \`POST /orders\`
+  Bob-->>Alice: Return _201 Created_`;
+
+      const seqMarkdownInit = `%%{init: {"sequence": {"markdownAlwaysOn": true}}}%%
+sequenceDiagram
+  Alice->>Bob: Send **signed**`;
+
+      const seqLiteralBody = `sequenceDiagram
+  Alice->>Bob: config markdownAlwaysOn: true`;
+
+      const seqCommentedFrontmatter = `---
+config:
+  sequence:
+    # markdownAlwaysOn: true
+    mirrorActors: true
+---
+sequenceDiagram
+  Alice->>Bob: Hello`;
+
+      const container = document.createElement('div');
+      const fmEl = document.createElement('div');
+      fmEl.className = 'mermaid-diagram';
+      fmEl.dataset.raw = encodeURIComponent(seqMarkdownFrontmatter);
+
+      const initEl = document.createElement('div');
+      initEl.className = 'mermaid-diagram';
+      initEl.dataset.raw = encodeURIComponent(seqMarkdownInit);
+
+      const literalEl = document.createElement('div');
+      literalEl.className = 'mermaid-diagram';
+      literalEl.dataset.raw = encodeURIComponent(seqLiteralBody);
+
+      const commentedEl = document.createElement('div');
+      commentedEl.className = 'mermaid-diagram';
+      commentedEl.dataset.raw = encodeURIComponent(seqCommentedFrontmatter);
+
+      container.append(fmEl, initEl, literalEl, commentedEl);
+      document.body.appendChild(container);
+
+      const result = await renderMermaidDiagrams(container, 'light');
+      expect(result).toBe(true);
+
+      // frontmatter 與 init 指令皆應轉交官方 mermaid 13 fallback 並正確呈現粗體／等寬／斜體 <tspan>
+      expect(fmEl.dataset.renderer).toBe('mermaid-fallback');
+      const fmSvg = fmEl.querySelector('svg');
+      expect(fmSvg).not.toBeNull();
+      expect(fmSvg?.innerHTML).toContain('<tspan font-weight="bold">signed</tspan>');
+      expect(fmSvg?.innerHTML).toContain('<tspan font-family="monospace">POST /orders</tspan>');
+      expect(fmSvg?.innerHTML).toContain('<tspan font-style="italic">201 Created</tspan>');
+
+      expect(initEl.dataset.renderer).toBe('mermaid-fallback');
+      expect(initEl.querySelector('svg')?.innerHTML).toContain('<tspan font-weight="bold">signed</tspan>');
+
+      // 內文出現字樣或 frontmatter 註解行仍維持 Pele 主力渲染
+      expect(literalEl.dataset.renderer).toBe('pele');
+      expect(commentedEl.dataset.renderer).toBe('pele');
+    }, 20000);
+
     it('Pele 不支援之 zenuml 與 json 圖表應透過官方 mermaid Fallback 成功渲染', async () => {
       setMermaidFallbackLoader(null);
 

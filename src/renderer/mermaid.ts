@@ -104,6 +104,50 @@ const MERMAID_FALLBACK_THEME_CONFIGS: Record<'light' | 'dark', InitializeConfig>
   },
 };
 
+/** 比對 YAML frontmatter 頂層區塊（不含註解或圖表內文） */
+const FRONTMATTER_REGEX = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|$)/;
+/** 比對 YAML 行內或區塊形式之 `markdownAlwaysOn: true`（略過註解行與引號鍵名） */
+const YAML_MARKDOWN_ALWAYS_ON_REGEX =
+  /^(?![ \t]*#)(?:.*[,{\s])?markdownAlwaysOn[ \t]*:[ \t]*true(?=[ \t]*(?:[,}#]|$))/im;
+/** 比對圖表開頭連續之 `%%{init: ...}%%` 指令區塊 */
+const LEADING_DIRECTIVE_REGEX = /^%%\{([\s\S]*?)\}%%[ \t]*(?:\r?\n|$)/;
+/** 比對 JSON 指令內之 `"markdownAlwaysOn": true`（亦相容未加引號之 JS 物件寫法） */
+const DIRECTIVE_MARKDOWN_ALWAYS_ON_REGEX =
+  /(?:["']?markdownAlwaysOn["']?)[ \t]*:[ \t]*true\b/i;
+
+/**
+ * 檢查圖表標頭設定（YAML frontmatter 或開頭 `%%{init}%%` 指令）是否明確啟用
+ * `markdownAlwaysOn: true`。
+ *
+ * `pele@1.13.0` 基準為 Mermaid 12.1.0，尚未支援此 Mermaid 13 設定；
+ * 僅掃描標頭區塊以避免圖表訊息或節點文字內含相同字樣時誤觸 2.58 MB 官方 fallback。
+ *
+ * @param source 已 trim 之圖表原始碼
+ * @returns 若標頭明確啟用 `markdownAlwaysOn: true` 則回傳 true
+ */
+function requiresOfficialMermaidFallback(source: string): boolean {
+  const fmMatch = source.match(FRONTMATTER_REGEX);
+  let rest = source;
+  if (fmMatch) {
+    if (YAML_MARKDOWN_ALWAYS_ON_REGEX.test(fmMatch[1])) {
+      return true;
+    }
+    rest = source.slice(fmMatch[0].length);
+  }
+
+  // 檢查前導連續 %%{...}%% 指令（允許 frontmatter 後接指令或空白行）
+  let cursor = rest.trimStart();
+  while (true) {
+    const dirMatch = cursor.match(LEADING_DIRECTIVE_REGEX);
+    if (!dirMatch) break;
+    if (DIRECTIVE_MARKDOWN_ALWAYS_ON_REGEX.test(dirMatch[1])) {
+      return true;
+    }
+    cursor = cursor.slice(dirMatch[0].length).trimStart();
+  }
+  return false;
+}
+
 /**
  * 依據指定視覺主題取得官方 Mermaid Fallback 渲染設定物件。
  *
@@ -495,6 +539,12 @@ export async function renderMermaidDiagrams(
     const maxWidth = getDiagramContentWidth(element);
 
     try {
+      if (requiresOfficialMermaidFallback(trimmedCode)) {
+        throw new PeleError(
+          'Pele 尚未支援 markdownAlwaysOn 設定',
+          'unsupported-diagram'
+        );
+      }
       const model = parse(trimmedCode);
       const rendered = render(model, getPeleRenderOptions(idPrefix, maxWidth));
       if (token !== currentRenderToken) return true;
