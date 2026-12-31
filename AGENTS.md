@@ -302,6 +302,9 @@ MarkdownWebViewer/
    * **Issue #22（反引號定界行內公式 `` $`...`$ ``）**：`mathInline` 於 `$` 起始且緊接反引號時優先配對同長度閉合反引號與緊鄰之 `$`（剝除定界反引號後交由 KaTeX 渲染，避免 TeX 將 `` ` `` 轉為左單引號 `‘`）；未緊接 `$` 時立即退出，絕不誤傷貨幣符號加一般行內程式碼（如 `` $`100` 元 ``）。
 4. **純瀏覽「閱讀模式」與「PNG 長圖匯出」1:1 視覺對齊**：
    * 純瀏覽模式下的「平板直式 (`834px`)」與「手機直式 (`412px`)」樣式直接共用 `src/styles/preview.css`（同時比對 `.preview-scroll-container[data-reading-mode]` 與 `.png-export-sandbox[data-reading-mode]`），`png-exporter.ts` 僅負責最小防截斷／防捲軸覆寫與 `waitForFontsWithTimeout`，不再重複維護獨立字級、色票或 `font-weight: 380`。
+5. **跨部署 Service Worker 版本偏移與按需模組錯誤分類（Issue #25）**：
+   * **踩坑紀錄**：`v1.5.1`（`d6d4ecb`）將 `png-exporter-*.js`、`html-to-image-*.js`、`pele-*.js`、`doc-theme-*.js`、`katex-*`、`highlight-*` 移出 Precache 後，若舊分頁在背景被新版 `autoUpdate` SW 接管且未重新整理，點擊匯出圖片或觸發其他懶載入模組會向伺服器請求已刪除之舊雜湊 Chunk（HTTP 404）；先前 `version.ts` 在首訪 `controller === null` 時亦會因 `clientsClaim()` 誤報「已更新至最新版本！」，且所有錯誤均籠統提示「請重試」。
+   * **回歸防線**：`src/utils/version.ts` 採 `hasSeenController` 狀態機（首訪第一次 `controllerchange` 靜默記錄，後續接管才設 `appUpdatePending = true` 並提示手動重整）；`src/utils/lazy-notice.ts` 統一分類動態匯入例外，優先序為 **`runtime`（非動態匯入）→ `stale-version`（優先於 `offline`，因新版 Precache 已下載完成離線重整亦可套用）→ `offline` → `module-load`**，並同步套用至 `png-export`、`doc-theme`、`highlight`、`katex`、`pele` 與 `mermaid-fallback`（不更動任何模組重試邏輯，維持既有單次 Toast 節流）。**嚴禁為解決跨版偏移而引入自動 `location.reload()`，以免違反 Zero-Persistence 清空使用者編輯內容**。
 
 ### 3. 版本號升級標準作業程序 (Version Bump SOP)
 本專案採用 **`package.json` 單一事實來源（Single Source of Truth）** 機制管理版本號：

@@ -37,7 +37,12 @@ import { debounce } from './utils/debounce';
 import { showToast } from './utils/toast';
 import { fixMarkdownFormatting } from './utils/formatter';
 import { initVersionBadge } from './utils/version';
-import { markLazyFeatureLoaded, notifyLazyFeatureLoadFailure } from './utils/lazy-notice';
+import {
+  classifyRuntimeLazyLoadError,
+  markLazyFeatureLoaded,
+  notifyLazyFeatureLoadFailure,
+  PNG_EXPORT_ERROR_TOASTS,
+} from './utils/lazy-notice';
 import {
   awaitActiveThemeSnapshot,
   getActiveThemePolarity,
@@ -160,41 +165,51 @@ document.addEventListener('DOMContentLoaded', () => {
       const html = renderMarkdownToHtml(markdownText);
       previewContent.innerHTML = html;
 
-      // 僅於解析結果中包含帶語言標籤且尚待上色之程式碼區塊時才動態載入 Highlight.js（獨立隔離離線錯誤）
+      // 僅於解析結果中包含帶語言標籤且尚待上色之程式碼區塊時才動態載入 Highlight.js（獨立隔離離線與跨版錯誤）
       if (previewContent.querySelector('code[data-hljs-lang]')) {
         try {
           const { renderCodeHighlight, isHighlighterLoaded } = await import('./renderer/code-highlight');
-          const highlightOk = await renderCodeHighlight(previewContent, registerMarkdownHighlighter);
+          let highlightLoadError: unknown;
+          const highlightOk = await renderCodeHighlight(
+            previewContent,
+            registerMarkdownHighlighter,
+            (err) => {
+              highlightLoadError = err;
+            }
+          );
           if (isHighlighterLoaded()) {
             markLazyFeatureLoaded('highlight');
           } else if (!highlightOk) {
-            notifyLazyFeatureLoadFailure('highlight');
+            notifyLazyFeatureLoadFailure('highlight', highlightLoadError);
           }
         } catch (err) {
           console.error('[Lazy Load] Highlight.js 載入失敗:', err);
-          notifyLazyFeatureLoadFailure('highlight');
+          notifyLazyFeatureLoadFailure('highlight', err);
         }
       }
 
-      // 僅於解析結果中包含 LaTeX 數學公式時才動態載入並渲染 KaTeX（獨立隔離離線錯誤）
+      // 僅於解析結果中包含 LaTeX 數學公式時才動態載入並渲染 KaTeX（獨立隔離離線與跨版錯誤）
       let katexSuccess = true;
       if (previewContent.querySelector('.katex-math, .katex-math-block')) {
         try {
           const { renderKatexMath, isKatexLoaded } = await import('./renderer/katex');
-          const katexOk = await renderKatexMath(previewContent);
+          let katexLoadError: unknown;
+          const katexOk = await renderKatexMath(previewContent, (err) => {
+            katexLoadError = err;
+          });
           if (isKatexLoaded()) {
             markLazyFeatureLoaded('katex');
             katexSuccess = katexOk;
           } else if (!katexOk) {
-            notifyLazyFeatureLoadFailure('katex');
+            notifyLazyFeatureLoadFailure('katex', katexLoadError);
           }
         } catch (err) {
           console.error('[Lazy Load] KaTeX 載入失敗:', err);
-          notifyLazyFeatureLoadFailure('katex');
+          notifyLazyFeatureLoadFailure('katex', err);
         }
       }
 
-      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表（獨立隔離離線錯誤並傳入當前主題極性）
+      // 僅於解析結果中包含 Mermaid 圖表時才動態載入並渲染向量圖表（獨立隔離離線與跨版錯誤並傳入當前主題極性）
       let mermaidSuccess = true;
       if (previewContent.querySelector('.mermaid-diagram')) {
         try {
@@ -202,7 +217,10 @@ document.addEventListener('DOMContentLoaded', () => {
           mermaidModuleRef = mermaidMod;
           const mermaidOk = await mermaidMod.renderMermaidDiagrams(
             previewContent,
-            getActiveThemePolarity(currentTheme)
+            getActiveThemePolarity(currentTheme),
+            (fallbackErr) => {
+              notifyLazyFeatureLoadFailure('mermaid-fallback', fallbackErr);
+            }
           );
           if (mermaidMod.isPeleLoaded()) {
             markLazyFeatureLoaded('mermaid');
@@ -210,9 +228,12 @@ document.addEventListener('DOMContentLoaded', () => {
           } else if (!mermaidOk) {
             notifyLazyFeatureLoadFailure('mermaid');
           }
+          if (mermaidMod.isMermaidFallbackLoaded()) {
+            markLazyFeatureLoaded('mermaid-fallback');
+          }
         } catch (err) {
           console.error('[Lazy Load] Mermaid 引擎載入失敗:', err);
-          notifyLazyFeatureLoadFailure('mermaid');
+          notifyLazyFeatureLoadFailure('mermaid', err);
         }
       }
       setRenderState((mermaidSuccess && katexSuccess) ? 'synced' : 'error');
@@ -411,7 +432,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const polarity = getActiveThemePolarity(currentTheme);
       mermaidModuleRef.syncPeleThemeAttributes(previewContent, polarity);
       if (previewContent.querySelector('.mermaid-diagram[data-renderer="mermaid-fallback"]')) {
-        void mermaidModuleRef.rerenderMermaidFallbacks(previewContent, polarity);
+        void mermaidModuleRef
+          .rerenderMermaidFallbacks(previewContent, polarity, (fallbackErr) => {
+            notifyLazyFeatureLoadFailure('mermaid-fallback', fallbackErr);
+          })
+          .then(() => {
+            if (mermaidModuleRef?.isMermaidFallbackLoaded()) {
+              markLazyFeatureLoaded('mermaid-fallback');
+            }
+          });
       }
     }
   };
@@ -607,7 +636,9 @@ document.addEventListener('DOMContentLoaded', () => {
           showToast('已成功匯出 PNG 圖片', 'success');
         } catch (err) {
           console.error('[PNG Export Error]', err);
-          showToast('匯出 PNG 圖片失敗，請重試', 'error');
+          const kind = classifyRuntimeLazyLoadError(err);
+          const spec = PNG_EXPORT_ERROR_TOASTS[kind];
+          showToast(spec.message, spec.type, spec.duration);
         }
       }
     });

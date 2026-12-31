@@ -105,11 +105,17 @@ describe('Code Highlight On-Demand Loader (code-highlight.ts)', () => {
     const container = document.createElement('div');
     container.innerHTML = renderMarkdownToHtml('```javascript\nconst x = 1;\n```');
 
-    // 第一次模擬離線失敗：回傳 false、維持純文字與 data-hljs-lang、不丟例外
-    const firstResult = await renderCodeHighlight(container, registerMarkdownHighlighter);
+    // 第一次模擬離線失敗：回傳 false、觸發 onLoadError 回呼、維持純文字與 data-hljs-lang、不丟例外
+    const loadErr = new Error('offline');
+    flakyLoader.mockReset();
+    flakyLoader.mockRejectedValueOnce(loadErr).mockImplementationOnce(realLoader);
+    const onLoadError = vi.fn();
+    const firstResult = await renderCodeHighlight(container, registerMarkdownHighlighter, onLoadError);
     expect(firstResult).toBe(false);
     expect(isHighlighterLoaded()).toBe(false);
     expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(onLoadError).toHaveBeenCalledTimes(1);
+    expect(onLoadError).toHaveBeenCalledWith(loadErr);
     const codeOffline = container.querySelector('pre.hljs > code')!;
     expect(codeOffline.getAttribute('data-hljs-lang')).toBe('javascript');
     expect(codeOffline.textContent).toBe('const x = 1;\n');

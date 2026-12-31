@@ -361,8 +361,11 @@ sequenceDiagram
       container.appendChild(brokenEl);
       document.body.appendChild(container);
 
-      const result = await renderMermaidDiagrams(container, 'light');
+      const onFallbackLoadError = vi.fn();
+      const result = await renderMermaidDiagrams(container, 'light', onFallbackLoadError);
       expect(result).toBe(false);
+      // 雙邊皆已成功載入但語法錯誤，絕不應誤觸 onFallbackLoadError
+      expect(onFallbackLoadError).not.toHaveBeenCalled();
 
       const errorEl = brokenEl.querySelector('.mermaid-error');
       expect(errorEl).not.toBeNull();
@@ -393,8 +396,11 @@ sequenceDiagram
       container.append(peleEl, fallbackEl, brokenEl);
       document.body.appendChild(container);
 
-      const result = await renderMermaidDiagrams(container, 'light');
+      const onFallbackLoadError = vi.fn();
+      const result = await renderMermaidDiagrams(container, 'light', onFallbackLoadError);
       expect(result).toBe(false);
+      // 雙邊皆已成功載入但語法錯誤，絕不應誤觸 onFallbackLoadError
+      expect(onFallbackLoadError).not.toHaveBeenCalled();
 
       expect(peleEl.dataset.renderer).toBe('pele');
       expect(peleEl.querySelector('svg')).not.toBeNull();
@@ -406,7 +412,9 @@ sequenceDiagram
     }, 20000);
 
     it('離線或動態匯入失敗時應安全降級為錯誤提示並保留 unsupported-diagram 錯誤碼，恢復後可重新載入成功', async () => {
-      setMermaidFallbackLoader(() => Promise.reject(new Error('Network offline')));
+      const loadErr = new TypeError('Failed to fetch dynamically imported module: ./mermaid-fallback.js');
+      setMermaidFallbackLoader(() => Promise.reject(loadErr));
+      const onFallbackLoadError = vi.fn();
 
       const container = document.createElement('div');
       const diagramEl = document.createElement('div');
@@ -415,9 +423,11 @@ sequenceDiagram
       container.appendChild(diagramEl);
       document.body.appendChild(container);
 
-      const failResult = await renderMermaidDiagrams(container, 'light');
+      const failResult = await renderMermaidDiagrams(container, 'light', onFallbackLoadError);
       expect(failResult).toBe(false);
       expect(isMermaidFallbackLoaded()).toBe(false);
+      expect(onFallbackLoadError).toHaveBeenCalledTimes(1);
+      expect(onFallbackLoadError).toHaveBeenCalledWith(loadErr);
       const errText = diagramEl.querySelector('.mermaid-error')?.textContent || '';
       expect(errText).toContain('Mermaid 圖表解析失敗');
       expect(errText).toContain('[unsupported-diagram]');

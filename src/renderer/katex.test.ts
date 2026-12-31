@@ -274,10 +274,16 @@ $$\\lambda = 0.5$$`;
     const formula = 'E = mc^2';
     container.innerHTML = `<span class="katex-math" data-math="${encodeURIComponent(formula)}">${formula}</span>`;
 
-    const firstOk = await renderKatexMath(container);
+    const loadErr = new Error('offline');
+    flakyLoader.mockReset();
+    flakyLoader.mockRejectedValueOnce(loadErr).mockResolvedValueOnce(realKatex);
+    const onLoadError = vi.fn();
+    const firstOk = await renderKatexMath(container, onLoadError);
     expect(firstOk).toBe(false);
     expect(isKatexLoaded()).toBe(false);
     expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(onLoadError).toHaveBeenCalledTimes(1);
+    expect(onLoadError).toHaveBeenCalledWith(loadErr);
 
     const secondOk = await renderKatexMath(container);
     expect(secondOk).toBe(true);

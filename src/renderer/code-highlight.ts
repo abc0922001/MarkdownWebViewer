@@ -98,11 +98,13 @@ export async function ensureCodeHighlighterLoaded(
  *
  * @param container 包含程式碼區塊之預覽容器 DOM 元素
  * @param onHighlighterReady 載入完成後之可選回呼（供呼叫端註冊至 `markdown.ts`）
+ * @param onLoadError 載入失敗時之可選回呼（回傳原始例外物件供呼叫端分類提示）
  * @returns 載入與著色完成（或遭更新任務取代）回傳 true；載入失敗時回傳 false
  */
 export async function renderCodeHighlight(
   container: HTMLElement,
-  onHighlighterReady?: HighlightReadyCallback
+  onHighlighterReady?: HighlightReadyCallback,
+  onLoadError?: (error: unknown) => void
 ): Promise<boolean> {
   const pendingNodes = container.querySelectorAll<HTMLElement>('pre.hljs > code[data-hljs-lang]');
   if (pendingNodes.length === 0) {
@@ -139,6 +141,7 @@ export async function renderCodeHighlight(
     return true;
   } catch (err) {
     console.error('Highlight.js 載入失敗:', err);
+    onLoadError?.(err);
     return false;
   }
 }

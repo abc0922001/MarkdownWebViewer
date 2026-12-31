@@ -21,6 +21,7 @@ import {
 } from './registry';
 import type { LayoutSwitcher } from '../layout/switcher';
 import { showToast } from '../utils/toast';
+import { classifyRuntimeLazyLoadError, getDocThemeErrorToast } from '../utils/lazy-notice';
 
 /** 作用中文件主題之不可變原子快照（供 HTML / PNG 匯出器讀取，杜絕切換中途狀態撕裂） */
 export interface ActiveThemeSnapshot {
@@ -298,7 +299,9 @@ export async function applyDocumentTheme(
       if (token === currentSwitchToken) {
         notifyBusy(false);
         if (!options.silent) {
-          showToast(`無法載入主題「${def.name}」，已維持原主題；連線後可重試`, 'error', 3500);
+          const kind = classifyRuntimeLazyLoadError(err);
+          const spec = getDocThemeErrorToast(kind, def.name);
+          showToast(spec.message, spec.type, spec.duration);
         }
         console.error(`[DocTheme] 主題「${def.id}」CSS 載入失敗:`, err);
       }

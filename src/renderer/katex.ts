@@ -166,9 +166,13 @@ function renderFormulaWithCache(
  * 輸出設定固定為 `output: 'html'`，防止 KaTeX 預設輸出 MathML 與 HTML 雙結構導致符號重複顯示。
  *
  * @param container 包含公式預留節點之父層 DOM 元素（如預覽容器）
+ * @param onLoadError 載入 KaTeX 失敗時之可選回呼（僅於外層載入例外時觸發，不包含單一公式語法錯誤）
  * @returns 渲染流程是否順利完成之 Promise（若遭新渲染取代則回傳 true；載入失敗時回傳 false）
  */
-export async function renderKatexMath(container: HTMLElement): Promise<boolean> {
+export async function renderKatexMath(
+  container: HTMLElement,
+  onLoadError?: (error: unknown) => void
+): Promise<boolean> {
   const mathNodes = container.querySelectorAll<HTMLElement>('.katex-math, .katex-math-block');
   if (mathNodes.length === 0) {
     return true;
@@ -203,6 +207,7 @@ export async function renderKatexMath(container: HTMLElement): Promise<boolean> 
     return true;
   } catch (error) {
     console.error('KaTeX 載入或繪製失敗:', error);
+    onLoadError?.(error);
     return false;
   }
 }

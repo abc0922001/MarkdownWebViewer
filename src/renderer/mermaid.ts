@@ -429,11 +429,13 @@ export function relayoutPeleDiagrams(container: HTMLElement): number {
  *
  * @param container 包含圖表之預覽容器 DOM 元素
  * @param theme 可選指定之目標極性，未指定時自動依據 DOM 目前狀態校準
+ * @param onFallbackLoadError 官方 Mermaid Fallback 模組載入失敗時之可選回呼（供呼叫端分類提示）
  * @returns 全部 Fallback 圖表重繪成功回傳 true，否則回傳 false
  */
 export async function rerenderMermaidFallbacks(
   container: HTMLElement,
-  theme?: 'dark' | 'light'
+  theme?: 'dark' | 'light',
+  onFallbackLoadError?: (error: unknown) => void
 ): Promise<boolean> {
   const elements = container.querySelectorAll<HTMLElement>(
     '.mermaid-diagram[data-renderer="mermaid-fallback"]'
@@ -486,6 +488,7 @@ export async function rerenderMermaidFallbacks(
     }
   } catch (err) {
     console.error('[Mermaid Fallback] 主題重繪載入失敗:', err);
+    onFallbackLoadError?.(err);
     return false;
   }
 
@@ -502,11 +505,13 @@ export async function rerenderMermaidFallbacks(
  *
  * @param container 包含 `.mermaid-diagram` 節點之容器 DOM 元素
  * @param theme 可選指定欲套用之視覺主題，未指定時自動依據 DOM 目前狀態校準
+ * @param onFallbackLoadError 官方 Mermaid Fallback 模組載入失敗時之可選回呼（不含圖表語法解析錯誤）
  * @returns 全部圖表渲染成功回傳 true，若存在語法錯誤或例外則回傳 false
  */
 export async function renderMermaidDiagrams(
   container: HTMLElement,
-  theme?: 'dark' | 'light'
+  theme?: 'dark' | 'light',
+  onFallbackLoadError?: (error: unknown) => void
 ): Promise<boolean> {
   const elements = container.querySelectorAll<HTMLElement>('.mermaid-diagram');
   if (elements.length === 0) {
@@ -571,7 +576,15 @@ export async function renderMermaidDiagrams(
 
       const fallbackId = `mermaid-fallback-${token}-${i}`;
       try {
-        const mermaidFallback = await getMermaidFallback();
+        let mermaidFallback: Mermaid;
+        try {
+          mermaidFallback = await getMermaidFallback();
+        } catch (fallbackLoadErr) {
+          if (token === currentRenderToken) {
+            onFallbackLoadError?.(fallbackLoadErr);
+          }
+          throw fallbackLoadErr;
+        }
         if (token !== currentRenderToken) return true;
 
         const { svg, bindFunctions } = await mermaidFallback.render(fallbackId, trimmedCode, {

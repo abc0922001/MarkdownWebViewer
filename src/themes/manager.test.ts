@@ -18,6 +18,7 @@ import { DOC_THEMES, THEME_FONT_URLS, getDocThemeDefinition, type DocThemeDefini
 import { getPreviewBaseCss, getPrintCss, setPreviewBaseCssOverride, setPrintCssOverride } from './base-css';
 import { LayoutSwitcher } from '../layout/switcher';
 import * as toastModule from '../utils/toast';
+import * as versionModule from '../utils/version';
 
 /**
  * 掛載完整工具列與預覽容器測試 DOM。
@@ -332,5 +333,31 @@ describe('文件主題系統 (registry / base-css / manager)', () => {
     document.head.append(baseStyle, printStyle);
     expect(getPreviewBaseCss()).toBe('.markdown-body{color:red}');
     expect(getPrintCss()).toBe('@media print{body{color:black}}');
+  });
+
+  it('主題 CSS 跨版動態匯入失敗且已偵測待更新時應提示重新整理，不應誤導為連線後可重試', async () => {
+    const toastSpy = vi.spyOn(toastModule, 'showToast').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(versionModule, 'isAppUpdatePending').mockReturnValue(true);
+    mountTestDom();
+
+    const mujiDef = getDocThemeDefinition('muji') as DocThemeDefinition;
+    const origLoadCss = mujiDef.loadCss;
+    mujiDef.loadCss = () =>
+      Promise.reject(new TypeError('Failed to fetch dynamically imported module: ./doc-theme-muji-old.js'));
+
+    try {
+      const res = await applyDocumentTheme('muji');
+      expect(res.cssLoaded).toBe(false);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.stringContaining('重新整理頁面'),
+        'error',
+        6000
+      );
+      expect(toastSpy.mock.calls[0][0]).not.toContain('連線後可重試');
+    } finally {
+      mujiDef.loadCss = origLoadCss;
+    }
   });
 });
