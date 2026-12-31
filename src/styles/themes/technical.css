@@ -107,17 +107,7 @@
   --doc-scrollbar-thumb: #6E7781;
   --doc-scrollbar-thumb-hover: #57606A;
 
-  /* Ondine & Official Mermaid 13 CSS Variables */
-  --ondine-bg: #F6F8FA;
-  --ondine-fg: #1F2328;
-  --ondine-surface: #FFFFFF;
-  --ondine-surface-alt: #DDF4FF;
-  --ondine-border: #0969DA;
-  --ondine-line: #59636E;
-  --ondine-muted: #59636E;
-  --ondine-accent: #0969DA;
-  --ondine-critical: #CF222E;
-
+  /* Official Mermaid 13 Fallback CSS Variables */
   --mermaid-background: #F6F8FA;
   --mermaid-primaryColor: #DDF4FF;
   --mermaid-primaryTextColor: #1F2328;

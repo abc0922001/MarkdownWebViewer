@@ -122,20 +122,7 @@ html.light [data-doc-theme="default"] {
   --doc-scrollbar-thumb: #6B7280;
   --doc-scrollbar-thumb-hover: #4B5563;
 
-  /* Ondine & Official Mermaid 13 CSS Variables (Light) */
-  --ondine-bg: #F5F6F7;
-  --ondine-fg: #08090A;
-  --ondine-surface: #FFFFFF;
-  --ondine-surface-alt: rgba(94, 106, 210, 0.08);
-  --ondine-border: #5E6AD2;
-  --ondine-line: #4B5563;
-  --ondine-muted: #4B5563;
-  --ondine-accent: #4F5AB8;
-  --ondine-critical: #DC2626;
-  --ondine-font: var(--doc-font-sans-system);
-  --ondine-radius: 6px;
-  --ondine-stroke: 1.75px;
-
+  /* Official Mermaid 13 Fallback CSS Variables (Light) */
   --mermaid-background: #F5F6F7;
   --mermaid-primaryColor: #EEF0FF;
   --mermaid-primaryTextColor: #08090A;
@@ -231,17 +218,7 @@ html.dark [data-doc-theme="default"] {
   --doc-scrollbar-thumb: #62666D;
   --doc-scrollbar-thumb-hover: #8A8F98;
 
-  /* Ondine & Official Mermaid 13 CSS Variables (Dark) */
-  --ondine-bg: #0F1011;
-  --ondine-fg: #F7F8F8;
-  --ondine-surface: #141516;
-  --ondine-surface-alt: rgba(94, 106, 210, 0.14);
-  --ondine-border: #5E6AD2;
-  --ondine-line: #8A8F98;
-  --ondine-muted: #D0D6E0;
-  --ondine-accent: #828FFF;
-  --ondine-critical: #F2555A;
-
+  /* Official Mermaid 13 Fallback CSS Variables (Dark) */
   --mermaid-background: #0F1011;
   --mermaid-primaryColor: #1E213A;
   --mermaid-primaryTextColor: #F7F8F8;
@@ -298,7 +275,9 @@ html.dark [data-doc-theme="default"] {
   --prose-measure: var(--doc-prose-measure, 40ic);
   --breakout-measure: 960px;
   --doc-font-sans-system: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --ondine-font: var(--doc-font-sans-system);
+  --doc-font-mono-system: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --pele-font: var(--doc-font-sans-system);
+  --pele-font-mono: var(--doc-font-mono-system);
   --mermaid-fontFamily: var(--doc-font-sans-system);
   inline-size: 100%;
   max-inline-size: 100%;
@@ -659,9 +638,31 @@ html.dark [data-doc-theme="default"] {
   overflow-x: auto;
   box-shadow: var(--doc-shadow-sm);
   font-family: var(--doc-font-sans-system);
-  --ondine-font: var(--doc-font-sans-system);
+  /* Pele 圖表變數單一來源對接 --doc-*，五套文件主題與 Alt+T 皆僅切換變數不重渲染 */
+  --pele-bg: var(--doc-mermaid-bg);
+  --pele-fg: var(--doc-heading-fg);
+  --pele-muted: var(--doc-fg-secondary);
+  --pele-line: var(--doc-fg-secondary);
+  --pele-surface: var(--doc-bg);
+  --pele-surface-alt: var(--doc-surface-elevated);
+  --pele-border: var(--doc-accent-line);
+  --pele-accent: var(--doc-accent);
+  --pele-critical: var(--doc-error-fg);
+  --pele-error: var(--doc-error-fg);
+  --pele-fg-on-dark: #F7F8F8;
+  --pele-fg-on-light: #08090A;
+  --pele-font: var(--doc-font-sans-system);
+  --pele-font-mono: var(--doc-font-mono-system);
+  --pele-radius: min(var(--doc-mermaid-radius), 6px);
   --mermaid-fontFamily: var(--doc-font-sans-system);
   transition: border-color var(--transition-fast);
+}
+
+/* 深色極性主題：以較亮表層承載節點，避免 --doc-bg 較容器底色更深造成凹陷感 */
+html.dark [data-doc-theme="default"] .mermaid-wrapper,
+[data-doc-theme="night"] .markdown-body .mermaid-wrapper {
+  --pele-surface: var(--doc-surface-elevated);
+  --pele-surface-alt: color-mix(in srgb, var(--doc-accent) 14%, var(--doc-mermaid-bg));
 }
 
 .markdown-body .mermaid-wrapper:hover {
@@ -678,7 +679,8 @@ html.dark [data-doc-theme="default"] {
   margin: 0 auto;
   max-width: 100%;
   height: auto;
-  --ondine-font: var(--doc-font-sans-system);
+  --pele-font: var(--doc-font-sans-system);
+  --pele-font-mono: var(--doc-font-mono-system);
   --mermaid-fontFamily: var(--doc-font-sans-system);
 }
 

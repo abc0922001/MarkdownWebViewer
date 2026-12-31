@@ -110,17 +110,7 @@
   --doc-scrollbar-thumb: #90835C;
   --doc-scrollbar-thumb-hover: #665D41;
 
-  /* Ondine & Official Mermaid 13 CSS Variables (只改顏色，字體維持系統無襯線) */
-  --ondine-bg: #F3EFE4;
-  --ondine-fg: #2E2B26;
-  --ondine-surface: #FAF8F2;
-  --ondine-surface-alt: rgba(205, 187, 131, 0.3);
-  --ondine-border: #90835C;
-  --ondine-line: #665D41;
-  --ondine-muted: #665D41;
-  --ondine-accent: #665D41;
-  --ondine-critical: #8E2A2A;
-
+  /* Official Mermaid 13 Fallback CSS Variables (只改顏色，字體維持系統無襯線) */
   --mermaid-background: #F3EFE4;
   --mermaid-primaryColor: #EFE8D2;
   --mermaid-primaryTextColor: #2E2B26;

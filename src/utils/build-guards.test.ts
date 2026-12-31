@@ -38,7 +38,7 @@ function createValidArtifactFixture() {
   const distRelativeFiles = [
     ...precacheFiles,
     'assets/KaTeX_Main-Regular-123.woff2',
-    'assets/all.generated-456.wasm',
+    'assets/pele-456.js',
     'assets/highlight-789.js',
   ];
   return { swContent, distRelativeFiles, fileSizesByRelPath };
@@ -118,6 +118,7 @@ describe('Build Guards (KaTeX WOFF2 剝除與 PWA Precache 完整性斷言)', ()
         'assets/KaTeX_Main-Regular-123.woff2',
         'assets/katex-123.js',
         'assets/mermaid-123.js',
+        'assets/pele-123.js',
         'assets/mermaid-fallback-core-123.js',
         'assets/highlight-123.js',
         'assets/png-exporter-123.js',

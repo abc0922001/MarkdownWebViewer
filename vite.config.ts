@@ -297,6 +297,7 @@ export default defineConfig({
         globIgnores: [
           '**/mermaid-fallback-*.js',
           '**/mermaid-*.js',
+          '**/pele-*.js',
           '**/doc-theme-*.js',
           '**/katex-*.js',
           '**/katex-*.css',
@@ -306,11 +307,11 @@ export default defineConfig({
         ],
         runtimeCaching: [
           {
-            // Ondine WASM 與圖表載入器：首次渲染圖表才下載，快取後離線可用
-            urlPattern: /\/assets\/(?:[^/?#]+\.wasm|mermaid-(?!fallback-)[^/?#]+\.js)(?:\?.*)?$/i,
+            // Pele 圖表引擎與圖表載入器：首次渲染圖表才下載，快取後離線可用
+            urlPattern: /\/assets\/(?:pele-[^/?#]+|mermaid-(?!fallback-)[^/?#]+)\.js(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'ondine-diagram-assets',
+              cacheName: 'pele-diagram-assets',
               expiration: {
                 maxEntries: 8,
                 maxAgeSeconds: 60 * 60 * 24 * 30, // 30 天
@@ -459,6 +460,9 @@ export default defineConfig({
           const docThemeMatch = normalizedId.match(/\/src\/styles\/themes\/([a-z0-9-]+)\.css(?:\?.*)?$/);
           if (docThemeMatch) {
             return `doc-theme-${docThemeMatch[1]}`;
+          }
+          if (normalizedId.includes('/node_modules/pele/')) {
+            return 'pele';
           }
           // 官方 mermaid Fallback：核心、各圖表外掛與 ASCII 渲染器分別獨立成 mermaid-fallback-* Chunk
           if (

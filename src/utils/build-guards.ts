@@ -33,6 +33,7 @@ const FORBIDDEN_PRECACHE_PATTERNS: readonly RegExp[] = [
   /^assets\/katex-/i,
   /^assets\/KaTeX_/i,
   /^assets\/mermaid-/i,
+  /^assets\/pele-/i,
   /^assets\/highlight-/i,
   /^assets\/png-exporter-/i,
   /^assets\/html-to-image-/i,

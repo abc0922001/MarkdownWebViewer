@@ -82,6 +82,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let isEdited = false;
   /** CodeMirror 6 編輯器核心實例 */
   let editorInstance: MarkdownEditor;
+  /** 已按需載入之圖表渲染模組參考（維持冷啟動零載入，供版面／閱讀模式重排與主題同步使用） */
+  let mermaidModuleRef: typeof import('./renderer/mermaid') | null = null;
 
   // 初始化主題切換按鈕圖示狀態
   themeIconMoon.style.display = currentTheme === 'dark' ? 'block' : 'none';
@@ -196,12 +198,13 @@ document.addEventListener('DOMContentLoaded', () => {
       let mermaidSuccess = true;
       if (previewContent.querySelector('.mermaid-diagram')) {
         try {
-          const { renderMermaidDiagrams, isOndineLoaded } = await import('./renderer/mermaid');
-          const mermaidOk = await renderMermaidDiagrams(
+          const mermaidMod = await import('./renderer/mermaid');
+          mermaidModuleRef = mermaidMod;
+          const mermaidOk = await mermaidMod.renderMermaidDiagrams(
             previewContent,
             getActiveThemePolarity(currentTheme)
           );
-          if (isOndineLoaded()) {
+          if (mermaidMod.isPeleLoaded()) {
             markLazyFeatureLoaded('mermaid');
             mermaidSuccess = mermaidOk;
           } else if (!mermaidOk) {
@@ -230,6 +233,27 @@ document.addEventListener('DOMContentLoaded', () => {
   // 初始化版面切換器與分隔條拖曳調整器
   const layoutSwitcher = new LayoutSwitcher();
   new PaneResizer();
+
+  /**
+   * 排程於下一畫格依容器實際寬度重排既有 Pele 圖表（僅在已載入圖表模組且存在 Pele 圖表時執行）。
+   */
+  const schedulePeleRelayout = () => {
+    if (!mermaidModuleRef) return;
+    if (!previewContent.querySelector('.mermaid-diagram[data-renderer="pele"]')) return;
+    requestAnimationFrame(() => {
+      if (!mermaidModuleRef) return;
+      mermaidModuleRef.relayoutPeleDiagrams(previewContent);
+    });
+  };
+
+  // 閱讀模式切換、版面切換（含自純編輯模式切回預覽）與視窗縮放（150ms debounce）皆觸發寬度重排
+  layoutSwitcher.onReadingModeChange(() => schedulePeleRelayout());
+  layoutSwitcher.onModeChange((mode) => {
+    if (mode !== 'editor') {
+      schedulePeleRelayout();
+    }
+  });
+  window.addEventListener('resize', debounce(() => schedulePeleRelayout(), 150));
 
   // 初始化文件主題選擇器與按需載入管理器（與介面明暗 Alt+T 完全解耦）
   const docThemeUI = initDocThemeUI(layoutSwitcher);
@@ -381,9 +405,14 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('已切換介面為深色模式', 'info');
     }
 
-    // 僅在「預設」文件主題時透過 doRender 同步預覽圖表極性與重繪；避免無圖表時無條件載入 mermaid
-    if (getActiveThemeSnapshot().id === 'default') {
-      void doRender(getEditorValue());
+    // 僅在「預設」文件主題時同步圖表極性：Pele 僅更新屬性與 CSS 變數（不重渲染），
+    // 僅於預覽區確實存在官方 Mermaid Fallback 圖表時才針對該節點重繪。
+    if (getActiveThemeSnapshot().id === 'default' && mermaidModuleRef) {
+      const polarity = getActiveThemePolarity(currentTheme);
+      mermaidModuleRef.syncPeleThemeAttributes(previewContent, polarity);
+      if (previewContent.querySelector('.mermaid-diagram[data-renderer="mermaid-fallback"]')) {
+        void mermaidModuleRef.rerenderMermaidFallbacks(previewContent, polarity);
+      }
     }
   };
 

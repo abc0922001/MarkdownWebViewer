@@ -22,7 +22,7 @@
 
 在任何開發迭代中，以下 **6 大架構不變量（Invariants）** 絕對不可違反：
 1. **嚴格無痕暫態生命週期 (Zero-Persistence)**：全流程純記憶體操作，**絕對禁止**使用 `localStorage`、`sessionStorage`、`IndexedDB` 或 `Cookie` 儲存任何使用者文件內容或狀態。
-2. **極致冷啟動與依需求非同步載入 (Cold-Start & On-Demand Loading)**：維持 Lighthouse 全項滿分（100/100）。CodeMirror 6 即刻掛載並自動聚焦（Zero-Friction UX），而大型渲染引擎（Ondine WASM、KaTeX、html-to-image）僅在偵測到實際需求時才動態載入。
+2. **極致冷啟動與依需求非同步載入 (Cold-Start & On-Demand Loading)**：維持 Lighthouse 全項滿分（100/100）。CodeMirror 6 即刻掛載並自動聚焦（Zero-Friction UX），而大型渲染引擎（Pele 圖表引擎、官方 mermaid Fallback、KaTeX、highlight.js、html-to-image）僅在偵測到實際需求時才動態載入。
 3. **單一內嵌 CSS 零渲染阻斷 (`inlineCssPlugin`)**：所有樣式表統一由 `src/main.ts` 匯入，建置期透過 `vite.config.ts` 自訂外掛直接內嵌至 `index.html` 的 `<style>` 標籤中，消除外部 CSS 請求。
 4. **相對路徑部署相容性 (`base: './'`)**：確保靜態產物（`dist/`）部署於 GitHub Pages 任意子路徑或離線環境時，所有 JS、WASM 與圖示資源皆能正確載入。
 5. **100% 正體中文 JSDoc 註解覆蓋率**：所有公開與內部函式、類別、介面、型別及設定檔皆須具備詳盡之繁體中文（zh-TW）JSDoc。
@@ -38,14 +38,14 @@
 | **PWA / Service Worker** | vite-plugin-pwa | 2.0.x | 基於 Workbox 僅預快取核心 Shell/編輯器/Markdown 核心/HTML 匯出器與唯一靜態檔（2 MiB 硬上限，超限與重複直接失敗）；所有按需懶載入資產排除預快取並改走執行期 `CacheFirst` |
 | **編輯器核心** | CodeMirror 6 | 6.x | 模組化設計、輕量，透過 `Compartment` 支援不重建 DOM 的主題、語法高亮與自動換行動態重配（直接相依為 `@codemirror/*` 子套件與 `@lezer/highlight` 語法高亮標籤） |
 | **Markdown 解析** | markdown-it | 15.2.x | 高效符合 CommonMark/GFM 規範，透過自訂 AST 外掛擴充 LaTeX 公式、GFM Alerts 與 Tasklists |
-| **向量圖表編譯** | Ondine (`wevm/ondine`) + mermaid (Fallback) | 0.0.3 / 13.0.0 | **主力採用 Rust WASM (`ondine/compiler/wasm`) 依需求串流編譯**，搭配 210B 掛載 Runtime (`ondine`) 與 `--ondine-*` 零延遲主題切換；當遇到 Ondine 尚未支援之冷門語法或圖表類型時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23） |
+| **向量圖表編譯** | Pele (`obsidianmd/pele`) + mermaid (Fallback) | 1.13.0 / 13.0.0 | **主力採用純 JS 零 runtime 相依之全包 `pele`（獨立打包為單一 `pele-*.js` Chunk，精確鎖定版本）同步渲染**，透過 `--pele-*` 單一來源對接 `--doc-*` 零延遲切換主題；僅於 Pele 解析失敗或不支援該圖表類型（如 `zenuml`、`json`、`yaml`）時，才動態匯入（Dynamic Import）官方 `mermaid` 模組化分包作為備援渲染（Issue #23 / #24） |
 | **數學公式引擎** | KaTeX | 0.19.x | **動態延遲非同步載入（Dynamic Import）**，出版級 LaTeX 數學排版，未含公式時維持 0 KB 負擔 |
 | **程式碼語法高亮** | highlight.js | 11.13.x | **動態延遲非同步載入（`code-highlight.ts`）**，採用 `lib/common` 語言子集獨立分包為 `highlight-*.js`，僅於預覽出現帶語言標籤之程式碼區塊時載入並原地補色 |
 | **安全消毒過濾** | DOMPurify | 3.5.x | 嚴格防禦 XSS 攻擊，自訂 SVG、MathML 與 `data-*` 屬性白名單保留向量圖表與公式節點 |
 | **圖片渲染引擎** | html-to-image | 2.3.x | **動態延遲非同步載入**，於離屏沙盒深層複製並無損繪製 3x Retina 超高解析度 PNG 長圖 |
 | **介面與警示圖示** | 內嵌 SVG（Lucide 風格） | 零外部相依 | 以純靜態 SVG 字串內嵌於 `index.html` 與 GFM Alerts 標題圖示，免除外部圖示套件相依 |
 | **程式碼壓縮** | terser | 5.51.x | 生產環境 Minification，自動清除 `debugger` 符號以縮減產物體積 |
-| **單元測試框架** | Vitest + jsdom | Vitest 5.1 / jsdom 31 | 完整涵蓋格式修復、AST 解析、Ondine WASM 圖表、KaTeX、匯出器、版面狀態機與版本檢查之自動化測試 |
+| **單元測試框架** | Vitest + jsdom | Vitest 5.1 / jsdom 31 | 完整涵蓋格式修復、AST 解析、Pele 圖表與重排、KaTeX、匯出器、版面狀態機與版本檢查之自動化測試 |
 | **CI/CD 自動化** | GitHub Actions | v5 / v7 (Node 26 LTS) | Push 至 `main` 分支自動執行 `npm run build` 並部署至 GitHub Pages |
 
 ---
@@ -65,7 +65,7 @@ MarkdownWebViewer/
 │   ├── editor/
 │   │   └── codemirror.ts               # CodeMirror 6 實例封裝、Linear 深淺主題、Compartments、拖曳檔案載入、統計指標
 │   ├── exporter/
-│   │   ├── html-exporter.ts            # 封裝單一自給離線 .html 檔案 (內嵌全套 CSS、Ondine SVG 與 --ondine-* 變數)
+│   │   ├── html-exporter.ts            # 封裝單一自給離線 .html 檔案 (內嵌全套 CSS、Pele/Mermaid SVG 與 --pele-* 變數)
 │   │   ├── html-exporter.test.ts       # HTML 匯出器單元測試 (驗證樣式內嵌、主題與 XSS 安全)
 │   │   ├── md-exporter.ts              # UTF-8 Blob 匯出純文字 .md 檔案 (含 URL.revokeObjectURL 記憶體釋放)
 │   │   ├── pdf-exporter.ts             # window.print() 搭配 @media print 高對比白底列印觸發器
@@ -83,15 +83,15 @@ MarkdownWebViewer/
 │   │   ├── katex.test.ts               # KaTeX 渲染管線、快取淘汰、失敗重試與錯誤防禦單元測試
 │   │   ├── markdown.ts                 # markdown-it 實例、可註冊高亮掛鉤、GFM Alerts/Tasklists 外掛、LaTeX 解析、DOMPurify 消毒
 │   │   ├── markdown.test.ts            # Markdown 解析、GFM Alerts 巢狀、公式識別與 XSS 消毒單元測試
-│   │   ├── mermaid.ts                  # 雙層圖表渲染管線：Ondine (Rust WASM) 主力 + 官方 mermaid 懶載入 Fallback + RenderError 錯誤邊界
-│   │   └── mermaid.test.ts             # Ondine 與官方 mermaid Fallback 圖表編譯、主題切換、隔離與離線恢復單元測試
+│   │   ├── mermaid.ts                  # 雙層圖表渲染管線：Pele (純 JS) 主力 + WeakMap 模型重排 + 官方 mermaid 懶載入 Fallback + PeleError 錯誤邊界
+│   │   └── mermaid.test.ts             # Pele 與官方 mermaid Fallback 渲染、重排、主題零重渲染、隔離與離線恢復單元測試
 │   ├── styles/
 │   │   ├── base.css                    # 全域 Reset、自訂捲軸、Toast 動畫、[hidden] 全域強制保護
 │   │   ├── dropdown.css                # Linear 懸浮選單、文件主題色票/勾選樣式、匯出選單與閱讀模式選單彈出動畫
 │   │   ├── editor.css                  # CodeMirror 6 自訂樣式與 Gutters
 │   │   ├── layout.css                  # 頂部工具列、雙欄容器、專注模式懸浮膠囊、狀態列與響應式斷點
 │   │   ├── preview.css                 # 單一來源文件排版核心、預設 Linear --doc-* tokens、常駐連結底線與 834px/412px 閱讀/PNG 共用規格
-│   │   ├── print.css                   # 單一來源 @media print 顏色覆寫規則（保留主題排版結構，強制白底高對比與 Ondine/Mermaid 列印變數）
+│   │   ├── print.css                   # 單一來源 @media print 顏色覆寫規則（保留主題排版結構，強制白底高對比與 Pele/Mermaid 列印變數）
 │   │   ├── tokens.css                  # DESIGN.md 權威介面 Design Tokens 與純系統字體堆疊（零冷啟動字型下載）
 │   │   └── themes/                     # 按需載入之文件主題 CSS（獨立分包為 doc-theme-*.js，排除於 Precache）
 │   │       ├── editorial.css           # 出版襯線（全襯線 17px/1.92、38ic 版心）
@@ -140,27 +140,29 @@ MarkdownWebViewer/
 * **PWA Precache 瘦身與離線錯誤隔離 (`vite.config.ts`, `src/utils/build-guards.ts`, `src/utils/lazy-notice.ts`)**：
   * 移除 `includeAssets` 並設 `includeManifestIcons: false`，統一由 `globPatterns: ['**/*.{js,css,html,svg,png,ico,txt}']` 單一管道收集以消除 `public/` 靜態檔重複登錄；`maximumFileSizeToCacheInBytes` 收斂為 2 MiB 且 `showMaximumFileSizeToCacheInBytesWarning: false`（超限即令 build 失敗）。
   * `stripKatexLegacyFontsPlugin` 於 build 階段自 `katex.min.css` 嚴格剝除 `.woff`/`.ttf`（僅留 `.woff2`，不影響獨立 HTML 匯出之 jsDelivr CDN `<link>`），上游格式變動立即拋錯；`verifyPwaPrecachePlugin` 於 `closeBundle` 斷言零重複、6 個靜態檔與 `html-exporter` 各保留 1 筆、懶載入資產零外洩、且 `dist/` 無 `.woff`/`.ttf`。
-  * `ondine-diagram-assets`、`mermaid-fallback-chunks`、`katex-assets`、`highlight-chunks`、`png-exporter-chunks`、`doc-theme-chunks` 全部排除 Precache 改走執行期 `CacheFirst`（`statuses: [200]`），`html-to-image` 獨立命名為 `html-to-image-*.js`。
+  * `pele-diagram-assets`、`mermaid-fallback-chunks`、`katex-assets`、`highlight-chunks`、`png-exporter-chunks`、`doc-theme-chunks` 全部排除 Precache 改走執行期 `CacheFirst`（`statuses: [200]`），`html-to-image` 獨立命名為 `html-to-image-*.js`。
   * `doRender` 將 `code-highlight`、`katex`、`mermaid` 包裹於各自獨立 `try/catch` 中，搭配 `lazy-notice.ts` 確保同一模組連續離線失敗僅首次跳出 1 次 Toast，且連線恢復載入成功後自動重置旗標；`toggleTheme()` 不再無條件 `import('./renderer/mermaid')`。
 * **建置期 CSS 內嵌與版本替換 (`inlineCssPlugin` in `vite.config.ts`)**：
   * 於 `transformIndexHtml` 階段將 `%APP_VERSION%` 替換為 `pkg.version`，並將產出的 `.css` 資產直接替換為 `<style>...</style>` 內嵌標籤，隨後自 bundle 中移除獨立 CSS 檔案。
   * 透過 Vite `define` 注入 `__APP_VERSION__`、`__COMMIT_HASH__`（由 `git rev-parse --short HEAD` 取得）與 `__BUILD_TIME__`。
 
-### 2. Ondine (Rust/WASM) 主力與官方 Mermaid 懶載入 Fallback 雙層圖表管線 (`src/renderer/mermaid.ts`)
-* **依需求串流編譯 (`getOndineRenderer`)**：
-  * 僅當預覽區出現 `.mermaid-diagram` 節點時，才透過 `WebAssembly.compileStreaming(fetch(allWasmUrl))` 載入並編譯 `ondine/compiler/wasm/all.wasm`（若環境不支援或 MIME 標頭不符則自動降級為 `fetch` + `arrayBuffer` + `WebAssembly.compile`）。
-  * 提供 `initOndineRenderer(wasmModule)` 供單元測試環境（Vitest / jsdom）直接注入編譯好的 WASM 模組。
-* **防競態與 210B 掛載 (`renderMermaidDiagrams`)**：
-  * 每次呼叫遞增 `currentRenderToken`；非同步等待 WASM 或 Fallback 載入後及迴圈渲染每個圖表前皆檢查 `token !== currentRenderToken`，確保快速打字時舊任務立即作廢。
-  * 主力呼叫 `renderer.render(rawCode, { idPrefix, responsive: true })` 產出 SVG 結構，再以 `ondine` 的 `mount(element, rendered)` 掛載，並為容器標註 `data-renderer="ondine"` 與 `data-theme="dark|light"`。
-* **`--ondine-*` CSS 變數驅動主題切換**：
-  * 主力圖表配色完全由 `src/styles/tokens.css`（以及匯出時內嵌於 `html-exporter.ts` 與 `print.css`）中的 `--ondine-*` CSS 自訂屬性控制。切換深淺色主題時無須重新呼叫 WASM 編譯器，達成 0ms 主題切換；若官方 Fallback 已載入，則同步呼叫 `mermaidFallbackInstance.initialize(...)` 更新主題。
+### 2. Pele (純 JS) 主力與官方 Mermaid 懶載入 Fallback 雙層圖表管線 (`src/renderer/mermaid.ts`)
+* **全包入口點與單一懶載入 Chunk 選型**：
+  * 採用全包 `pele`（精確鎖定 `1.13.0`）並透過 Rollup `manualChunks` 獨立為單一 `assets/pele-*.js` Chunk（排除 Precache、走執行期 `CacheFirst` `pele-diagram-assets`），涵蓋 Mermaid 12.1.0 全部 33 種內建圖表類型；相較 `pele/lazy`（87 個子檔）可確保連線預覽任一圖表後離線環境下所有圖表類型皆立即可用，且避免 `pele/core` 遺漏類型時誤觸 2.58 MB 官方 fallback。
+* **`parse()` + `render()` 同步管線與 `WeakMap` 快取重排**：
+  * 不使用預設啟用縮放浮層 UI 的 `mount()`，改為 `parse(trimmedCode)` + `render(model, options)`，保留完整 Fallback 控制與零額外 DOM 節點；並以 `WeakMap<HTMLElement, CachedPeleDiagram>` 快取已解析模型供免重新 parse 重排。
+  * 渲染參數統一鎖定 `fontFamily: SYSTEM_SANS_FONT_STACK`、`fontFamilyMono: SYSTEM_MONO_FONT_STACK` 以確保全主題標籤量測精準一致；啟用 `responsive: true`、`autoDirection: true`、`directionBreakpoint: 640`。
+  * **`autoDirection` 預期行為**：`directionBreakpoint: 640` 依容器實際內寬於**全模式通用（不限於閱讀模式）**，包含桌面雙欄分割模式下預覽窗格內寬 `< 640px` 時；Pele 僅在橫向圖表自然寬度超出容器且直向排版確實較窄時才自動轉為直向，短小且放得下的橫向圖表維持原方向。
+  * **`relayoutPeleDiagrams` 觸發時機**：由閱讀模式切換（`onReadingModeChange`）、版面模式切換（`onModeChange`，切回 `split` / `preview` 時處理於純編輯模式寬度為 0 下渲染之圖表）與視窗縮放（`window.resize` 150ms debounce）觸發；**中央分隔線拖曳不主動重排**，且寬度差異 `< 2px` 時直接跳過。
+* **`--pele-*` CSS 變數單一來源對接與零重渲染主題切換**：
+  * 在 `src/styles/preview.css` 的 `.markdown-body .mermaid-wrapper` 單一處集中將 `--pele-*` 對接至 `--doc-*` token（深色極性主題 `default` dark 與 `night` 以 `--doc-surface-elevated` 與 `color-mix` 承載節點與叢集層次），鎖定 `--pele-font` / `--pele-font-mono` 為系統字體，`--pele-radius: min(var(--doc-mermaid-radius), 6px)`；分類色票 `--pele-series-1..8` 維持 Pele 內建預設。
+  * 五套文件主題切換與 `Alt+T` 深淺切換皆僅換 CSS 變數並透過 `syncPeleThemeAttributes` 原地更新 `data-theme`，**零重渲染 Pele SVG**；`Alt+T` 在 `default` 主題下僅當預覽區確實存在 `data-renderer="mermaid-fallback"` 節點時，才呼叫 `rerenderMermaidFallbacks` 重繪 fallback 圖表。
 * **官方 `mermaid` 按需 Fallback 備援 (Issue #23)**：
-  * 僅於 Ondine 拋出解析例外時，才動態呼叫 `import('mermaid')`（型別匯入限定於頂部 `import type`）以相同原始碼重試渲染一次，成功時標註 `data-renderer="mermaid-fallback"`，且嚴格對齊 `DESIGN.md` 深淺色 `themeVariables` 與 `print.css` `--mermaid-*` 列印覆寫變數。
+  * 僅於 Pele 拋出例外（包含 `unsupported-diagram` 如 `zenuml`、`json`、`yaml`，或 Mermaid 13 新語法造成之 `syntax`）時，才動態呼叫 `import('mermaid')`（型別匯入限定於頂部 `import type`）以相同原始碼重試渲染一次，成功時標註 `data-renderer="mermaid-fallback"`，且嚴格對齊 `DESIGN.md` 深淺色 `themeVariables` 與 `print.css` `--mermaid-*` 列印覆寫變數。
   * 建置期於 `vite.config.ts` 的 `manualChunks` 將 `mermaid` / `@mermaid-js/*` 拆分至 `mermaid-fallback-core`、`mermaid-fallback-<diagram>` 與 `mermaid-fallback-ascii`；Workbox 透過 `globIgnores: ['**/mermaid-fallback-*.js']` 排除於安裝期預快取外，並以 `CacheFirst` 的 `runtimeCaching`（`mermaid-fallback-chunks`）快取曾載入過之 Fallback Chunks。
   * 若離線動態匯入失敗，會重置 `mermaidFallbackPromise = null` 以便恢復連線後重試。
-* **`RenderError` 精準錯誤邊界**：
-  * 若 Ondine 與官方 `mermaid` 雙邊皆失敗（或離線無法載入 Fallback），自動呼叫 `cleanupFallbackTempNodes` 清除殘留暫態節點，並以原始 `ondineErr` 提取 `err.line` 與 `err.column` 顯示 `[行 X, 欄 Y]` 微型提示框，不污染全域 DOM 且不中斷其餘圖表渲染。
+* **`PeleError` 精準錯誤邊界**：
+  * 若 Pele 與官方 `mermaid` 雙邊皆失敗（或離線無法載入 Fallback），自動呼叫 `cleanupFallbackTempNodes` 清除殘留暫態節點，並以原始 `peleErr` 顯示 `Mermaid 圖表解析失敗 ([<code?>] <訊息首行> [行 X, 欄 Y])` 微型提示框，不污染全域 DOM 且不中斷其餘圖表渲染。
 
 ### 3. Markdown AST 擴充、KaTeX 動態渲染與 DOMPurify 消毒 (`src/renderer/markdown.ts`, `src/renderer/katex.ts`)
 * **`mathPlugin`（自訂 LaTeX 數學公式 AST 外掛）**：
@@ -229,7 +231,7 @@ MarkdownWebViewer/
 
 ### 6. 四合一無損匯出器與離屏沙盒架構 (`src/exporter/`)
 * **`md-exporter.ts`**：建立 `text/markdown;charset=utf-8` Blob 下載並立即呼叫 `URL.revokeObjectURL`。
-* **`html-exporter.ts`**：封裝獨立自給 HTML5 文件，完整內嵌深淺色變數（含 `--ondine-*` 圖表變數）、排版 CSS、KaTeX 與已渲染之 Ondine SVG。
+* **`html-exporter.ts`**：封裝獨立自給 HTML5 文件，完整內嵌深淺色變數（含 `--pele-*` 與 `--mermaid-*` 圖表變數）、排版 CSS、KaTeX 與已渲染之 Pele / Mermaid SVG。
 * **`pdf-exporter.ts`**：呼叫 `window.print()`，由 `src/styles/print.css` 的 `@media print` 規則強制轉換為白底黑字高對比排版，並對 `pre`、`table`、`.mermaid-diagram`、`.markdown-alert` 套用 `break-inside: avoid`。
 * **`png-exporter.ts`**：
   * 依需求動態載入 `html-to-image`（`await import('html-to-image')`）。
@@ -252,7 +254,7 @@ MarkdownWebViewer/
   | `editorial` | `17px` | `16px` | `15px` | `1.92` (`1.8`) | `38ic` | 是 |
   | `technical` | `15px` | `14px` | `13.5px` | `1.65` (`1.6`) | `40ic` | 否 |
   | `night` | `16px` | `15px` | `14.5px` | `1.82` (`1.75`) | `40ic` | 是 |
-* **圖表字體鎖定與零重繪換色**：Ondine 與官方 Mermaid 13 fallback 全主題固定使用系統無襯線字體堆疊（`--ondine-font` / `--mermaid-fontFamily`），僅透過 CSS 變數切換顏色；`print.css` 僅覆寫顏色 token（含圖表與高亮），保留主題字體、相對比例與橫線表格／不裝箱引用結構。
+* **圖表字體鎖定與零重繪換色**：Pele 與官方 Mermaid 13 fallback 全主題固定使用系統字體堆疊（`--pele-font` / `--pele-font-mono` / `--mermaid-fontFamily`），僅透過 CSS 變數切換顏色；`print.css` 僅覆寫顏色 token（含圖表與高亮），保留主題字體、相對比例與橫線表格／不裝箱引用結構。
 * **按需載入、PWA 快取與離線降級**：
   * `doc-theme-*.js` 排除於 Workbox Precache，改採 `CacheFirst` 執行期快取（`doc-theme-chunks`，`statuses: [200]`）。
   * `google-fonts-stylesheets`（`maxEntries: 20`）與 `google-fonts-webfonts`（`maxEntries: 800`，實測全主題唯一 WOFF2 切片 236 筆）均設 `statuses: [200]` 與 `purgeOnQuotaError: true`；`<link>` 設 `crossorigin="anonymous"`，失敗／逾時即移除並清快取以便連線後重試。
@@ -279,15 +281,15 @@ MarkdownWebViewer/
 本節彙整專案目前的穩定狀態、歷次重大演進脈絡與標準作業程序（SOP），供接手開發之 AI Agent 快速進入狀況：
 
 ### 1. 目前專案狀態快照 (Current Project Snapshot)
-* **當前穩定版本**：`v1.5.1`（定義於 `package.json`）。
+* **當前穩定版本**：`v1.5.2`（定義於 `package.json`）。
 * **單元測試覆蓋**：共 **11 個測試檔案**（`formatter.test.ts`、`markdown.test.ts`、`code-highlight.test.ts`、`mermaid.test.ts`、`katex.test.ts`、`html-exporter.test.ts`、`png-exporter.test.ts`、`switcher.test.ts`、`version.test.ts`、`manager.test.ts`、`build-guards.test.ts`），全數通過 Vitest 自動化驗證。
 * **預設主題與介面狀態**：`index.html` 預設掛載 `class="light"`（淺色紙張主題）與 `data-layout="split"`（雙欄對照模式）。
 
 ### 2. 歷次重大架構演進與回歸防線交接 (Historical Context & Regression Guards)
-1. **圖表引擎由 `mermaid.js` 遷移至 `Ondine` 主力 (`v1.3.0`) 並新增官方 `mermaid` 懶載入 Fallback (Issue #23)**：
-   * 早期版本直接依賴 `mermaid` 渲染所有圖表，造成打包體積過大與排版抖動，已於 `v1.3.0` 將主力引擎全面替換為 `ondine` (`0.0.3`, Rust/WASM)。
-   * **Issue #23 備援架構**：因 Ondine 仍處於 `0.0.x` 階段，部分冷門語法或圖表類型（如 `zenuml`、`json`、`yaml`）可能解析失敗，因此保留 Ondine 為第一線主力渲染器，並重新引入官方 `mermaid` (`^13.0.0`) 僅作為動態 `import('mermaid')` 備援引擎。
-   * **回歸防線**：`src/renderer/mermaid.ts` 的檔名與既有公開函式介面維持不變；**嚴禁將官方 `mermaid` 靜態匯入首屏 Bundle**、**嚴禁將 `mermaid-fallback-*.js` 無差別納入 Workbox 安裝期 Precache**，且一般圖表色彩與主題調整仍須優先維護 `tokens.css`、`html-exporter.ts` 與 `print.css` 中的 `--ondine-*` 變數。
+1. **圖表引擎演進：`mermaid.js` → `Ondine` (`v1.3.0`) → `Pele` (`v1.5.2`, Issue #24)，保留官方 `mermaid` 懶載入 Fallback (Issue #23)**：
+   * 早期版本直接依賴 `mermaid` 渲染所有圖表造成體積過大，曾於 `v1.3.0` 換為 `ondine` (`0.0.3`, Rust/WASM)，並於 Issue #23 引入官方 `mermaid` (`^13.0.0`) 作為動態 `import('mermaid')` 備援引擎。
+   * **Issue #24 遷移至 Pele**：因 Ondine `all.wasm` 達 1,477,928 B（gzip 約 641 KB）且處於 `0.0.x` 階段，改以純 JS、零 runtime 相依之全包 `pele` (`1.13.0`，精確鎖定版本) 作為主力渲染器，並保留官方 `mermaid` 13 懶載入 fallback 支援 `zenuml` 與 Mermaid 13 新語法。
+   * **回歸防線**：`src/renderer/mermaid.ts` 檔名維持不變；**嚴禁將 `pele` 或官方 `mermaid` 靜態匯入首屏 Bundle**、**嚴禁將 `pele-*.js` 或 `mermaid-fallback-*.js` 納入 Workbox 安裝期 Precache**、**嚴禁使用浮動版號鎖定 `pele`**，且一般圖表色彩須透過 `preview.css` 的單一來源 `--pele-*` → `--doc-*` 映射維護（深淺切換零重渲染）。
 2. **AI 自動修正引擎 (`src/utils/formatter.ts`) 的邊界案例防線**：
    * **Issue #17（遺失縮排之巢狀子清單）**：支援「冒號結尾父項」與「純粗體標題父項 (`* **標題**`、`1. **標題**`)」兩種推導模式，但必須確保**平行純粗體清單**（如連續兩行 `* **項目 A**` 與 `* **項目 B**`）維持同級不縮排。**踩坑紀錄**：先前硬編碼 `'  '`（2 格）與 `existingIndent >= 2` 作為冪等門檻，導致有序父項（如 `1. **冷盤海鮮區**`）下方 `* ` 子項目僅補 2 格而違反 CommonMark §5.2（`2 < 3`），被 `markdown-it` 渲染為頂層實心圓點 `•` 而非巢狀空心圓點 `◦`，且 2 格半成品無法被補正。現已改為 `parseListLine` + `ActiveParentGroup` 動態計算 `requiredChildIndent`（無序 2 格、單數有序 3 格、雙位數有序 4 格）並加入外層有序續號防護。
    * **Issue #18（粗體包裹超連結之星號錯位）**：Gemini 複製含有超連結的粗體段落時，常把閉合 `**` 塞進最後一個超連結的方括號內（如 `[Notesnook**](url)`）。`fixMisplacedBoldLinks` 會根據前後未配對星號奇偶數精準將星號移出方括號外，且絕不誤動合法的內部粗體（如 `[**完整粗體**](url)`）。

@@ -75,8 +75,9 @@ describe('HTML Exporter (exportHtml 單一來源與主題一致性)', () => {
     const htmlText = await (createdBlob as Blob).text();
     expect(htmlText).toContain('<html lang="zh-TW" class="dark" data-doc-theme="default">');
     expect(htmlText).toContain('--doc-bg: #010102;');
-    expect(htmlText).toContain('--ondine-bg: #0F1011;');
-    expect(htmlText).toContain('--ondine-fg: #F7F8F8;');
+    expect(htmlText).toContain('--pele-bg: var(--doc-mermaid-bg);');
+    expect(htmlText).toContain('--pele-fg: var(--doc-heading-fg);');
+    expect(htmlText).toContain('--pele-surface: var(--doc-surface-elevated);');
     expect(htmlText).not.toContain('font-weight: 380');
     expect(htmlText).not.toContain('fonts.googleapis.com');
   });
@@ -124,7 +125,8 @@ describe('HTML Exporter (exportHtml 單一來源與主題一致性)', () => {
       expect(htmlText).toContain(tc.token);
       expect(htmlText).toContain('@media print');
       expect(htmlText).toContain('--doc-bg: #FFFFFF !important;');
-      expect(htmlText).toContain('--ondine-font: var(--doc-font-sans-system);');
+      expect(htmlText).toContain('--pele-font: var(--doc-font-sans-system);');
+      expect(htmlText).toContain('--pele-font-mono: var(--doc-font-mono-system);');
       expect(htmlText).toContain('--mermaid-fontFamily: var(--doc-font-sans-system);');
       expect(htmlText).not.toContain('font-weight: 380');
 

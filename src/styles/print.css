@@ -219,18 +219,21 @@
     border-color: #CBD5E1 !important;
   }
 
-  /* 覆寫 Ondine 與官方 Mermaid 13 之 CSS 變數（優先權高於 SVG 行內非 !important 屬性） */
+  /* 覆寫 Pele 與官方 Mermaid 13 之 CSS 變數為白底高對比（優先權高於 SVG 行內樣式） */
   .mermaid-wrapper,
   .mermaid-wrapper svg {
-    --ondine-bg: #FAFAFA !important;
-    --ondine-fg: #0F172A !important;
-    --ondine-surface: #FFFFFF !important;
-    --ondine-surface-alt: rgba(30, 58, 138, 0.06) !important;
-    --ondine-border: #334155 !important;
-    --ondine-line: #334155 !important;
-    --ondine-muted: #475569 !important;
-    --ondine-accent: #1E3A8A !important;
-    --ondine-critical: #B91C1C !important;
+    --pele-bg: #FAFAFA !important;
+    --pele-fg: #0F172A !important;
+    --pele-surface: #FFFFFF !important;
+    --pele-surface-alt: #F1F5F9 !important;
+    --pele-border: #334155 !important;
+    --pele-line: #334155 !important;
+    --pele-muted: #475569 !important;
+    --pele-accent: #1E3A8A !important;
+    --pele-critical: #991B1B !important;
+    --pele-error: #991B1B !important;
+    --pele-fg-on-dark: #FFFFFF !important;
+    --pele-fg-on-light: #0F172A !important;
 
     --mermaid-background: #FAFAFA !important;
     --mermaid-primaryColor: #EEF2F6 !important;
