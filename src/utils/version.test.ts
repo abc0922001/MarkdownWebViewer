@@ -2,14 +2,45 @@
  * 版本與快取更新模組單元測試。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { APP_VERSION, COMMIT_HASH, BUILD_TIME, formatVersionInfo, initVersionBadge, checkCacheAndUpdate } from './version';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  APP_VERSION,
+  COMMIT_HASH,
+  BUILD_TIME,
+  formatVersionInfo,
+  initVersionBadge,
+  checkCacheAndUpdate,
+  isAppUpdatePending,
+  resetAppUpdateStateForTest,
+} from './version';
 import * as toastModule from './toast';
 
+/** 建立可模擬 `controllerchange` 與 `controller` 狀態之假 ServiceWorkerContainer */
+function createMockServiceWorker(initialController: object | null) {
+  const target = new EventTarget();
+  const mock = Object.assign(target, {
+    controller: initialController,
+    getRegistration: vi.fn().mockResolvedValue(undefined),
+  });
+  return mock;
+}
+
 describe('Version & Cache Management (version.ts)', () => {
+  const originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+
   beforeEach(() => {
     document.body.innerHTML = '';
+    resetAppUpdateStateForTest();
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    resetAppUpdateStateForTest();
+    if (originalServiceWorkerDescriptor) {
+      Object.defineProperty(navigator, 'serviceWorker', originalServiceWorkerDescriptor);
+    } else {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
   });
 
   it('應具有符合語意化版本規範之 APP_VERSION 字串', () => {
@@ -85,5 +116,58 @@ describe('Version & Cache Management (version.ts)', () => {
 
     await expect(checkCacheAndUpdate()).resolves.toBeUndefined();
     expect(showToastSpy).toHaveBeenCalledWith(expect.stringContaining(`目前版本：v${APP_VERSION}`), 'info', 3500);
+  });
+
+  it('首訪無 controller 時第一次 controllerchange 應靜默記錄，第二次更新才提示並標記待重整', () => {
+    const showToastSpy = vi.spyOn(toastModule, 'showToast').mockImplementation(() => {});
+    const mockSw = createMockServiceWorker(null);
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: mockSw,
+    });
+
+    initVersionBadge(null, null);
+    expect(isAppUpdatePending()).toBe(false);
+
+    // 首次造訪由 clientsClaim() 接管：靜默不提示
+    mockSw.controller = {};
+    mockSw.dispatchEvent(new Event('controllerchange'));
+    expect(isAppUpdatePending()).toBe(false);
+    expect(showToastSpy).not.toHaveBeenCalled();
+
+    // 同一分頁後續真實版本接管：標記待重整並提示重新整理
+    mockSw.dispatchEvent(new Event('controllerchange'));
+    expect(isAppUpdatePending()).toBe(true);
+    expect(showToastSpy).toHaveBeenCalledTimes(1);
+    expect(showToastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('重新整理頁面'),
+      'info',
+      6000
+    );
+
+    // 第三次接管不重複跳出 Toast，且維持待重整狀態
+    mockSw.dispatchEvent(new Event('controllerchange'));
+    expect(isAppUpdatePending()).toBe(true);
+    expect(showToastSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('回訪已有 controller 時第一次 controllerchange 應立即標記待重整並提示', () => {
+    const showToastSpy = vi.spyOn(toastModule, 'showToast').mockImplementation(() => {});
+    const mockSw = createMockServiceWorker({});
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: mockSw,
+    });
+
+    initVersionBadge(null, null);
+    mockSw.dispatchEvent(new Event('controllerchange'));
+
+    expect(isAppUpdatePending()).toBe(true);
+    expect(showToastSpy).toHaveBeenCalledTimes(1);
+    expect(showToastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('請先匯出或複製目前內容'),
+      'info',
+      6000
+    );
   });
 });

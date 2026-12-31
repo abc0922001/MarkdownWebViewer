@@ -9,7 +9,12 @@ import {
   notifyLazyFeatureLoadFailure,
   markLazyFeatureLoaded,
   resetLazyFeatureNoticesForTest,
+  classifyLazyLoadError,
+  isDynamicImportError,
+  getDocThemeErrorToast,
+  PNG_EXPORT_ERROR_TOASTS,
 } from './lazy-notice';
+import * as versionModule from './version';
 import * as toastModule from './toast';
 
 /** 建立合法之測試 Precache 清單與產物對照表 */
@@ -172,6 +177,72 @@ describe('Build Guards (KaTeX WOFF2 剝除與 PWA Precache 完整性斷言)', ()
       markLazyFeatureLoaded('katex');
       expect(notifyLazyFeatureLoadFailure('katex')).toBe(true);
       expect(toastSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('mermaid-fallback 應獨立節流，且跨版動態匯入錯誤應優先顯示 stale-version 指引', () => {
+      const toastSpy = vi.spyOn(toastModule, 'showToast').mockImplementation(() => {});
+      vi.spyOn(versionModule, 'isAppUpdatePending').mockReturnValue(true);
+      const origOnLine = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+
+      try {
+        // 先標記 Pele (mermaid) 已失敗提示過，不應阻塞 mermaid-fallback
+        expect(notifyLazyFeatureLoadFailure('mermaid')).toBe(true);
+        expect(
+          notifyLazyFeatureLoadFailure(
+            'mermaid-fallback',
+            new TypeError('Failed to fetch dynamically imported module: ./mermaid-fallback-zenuml.js')
+          )
+        ).toBe(true);
+        expect(toastSpy).toHaveBeenLastCalledWith(
+          expect.stringContaining('進階圖表備援引擎'),
+          'info',
+          6000
+        );
+
+        // 連續失敗仍維持單次 Toast
+        expect(notifyLazyFeatureLoadFailure('mermaid-fallback')).toBe(false);
+        expect(toastSpy).toHaveBeenCalledTimes(2);
+
+        markLazyFeatureLoaded('mermaid-fallback');
+        expect(notifyLazyFeatureLoadFailure('mermaid-fallback')).toBe(true);
+        expect(toastSpy).toHaveBeenCalledTimes(3);
+      } finally {
+        if (origOnLine) {
+          Object.defineProperty(navigator, 'onLine', origOnLine);
+        } else {
+          Reflect.deleteProperty(navigator, 'onLine');
+        }
+      }
+    });
+
+    it('classifyLazyLoadError 應涵蓋跨瀏覽器訊息且 stale-version 優先於 offline', () => {
+      const messages = [
+        'Failed to fetch dynamically imported module: https://example.com/assets/png-exporter-old.js',
+        'error loading dynamically imported module: https://example.com/assets/chunk.js',
+        'Importing a module script failed.',
+        'Unable to preload CSS for https://example.com/assets/style.css',
+      ];
+
+      for (const msg of messages) {
+        const err = new TypeError(msg);
+        expect(isDynamicImportError(err)).toBe(true);
+        // stale-version 必須優先於 offline（新版 precache 已下載完成，離線重整也能套用新版）
+        expect(classifyLazyLoadError(err, { isOnline: false, updatePending: true })).toBe('stale-version');
+        expect(classifyLazyLoadError(err, { isOnline: true, updatePending: true })).toBe('stale-version');
+        expect(classifyLazyLoadError(err, { isOnline: false, updatePending: false })).toBe('offline');
+        expect(classifyLazyLoadError(err, { isOnline: true, updatePending: false })).toBe('module-load');
+      }
+
+      expect(isDynamicImportError(new Error('Canvas tainted'))).toBe(false);
+      expect(classifyLazyLoadError(new Error('Canvas tainted'), { isOnline: false, updatePending: true })).toBe('runtime');
+      expect(classifyLazyLoadError(undefined, { isOnline: false, updatePending: true })).toBe('runtime');
+
+      expect(PNG_EXPORT_ERROR_TOASTS['stale-version'].message).toContain('重新整理頁面');
+      expect(PNG_EXPORT_ERROR_TOASTS.offline.message).toContain('尚未快取');
+      expect(PNG_EXPORT_ERROR_TOASTS.runtime.message).toBe('匯出 PNG 圖片失敗，請重試');
+      expect(getDocThemeErrorToast('stale-version', '無印紙感').message).toContain('重新整理頁面');
+      expect(getDocThemeErrorToast('offline', '無印紙感').message).toContain('連線後可重試');
     });
   });
 });

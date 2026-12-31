@@ -20,6 +20,40 @@ export const COMMIT_HASH: string = typeof __COMMIT_HASH__ !== 'undefined' ? __CO
 /** 應用程式打包建置時間戳記（格式如：YYYY-MM-DD HH:mm） */
 export const BUILD_TIME: string = typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '';
 
+/** 偵測到新版本 Service Worker 已接管，但目前分頁尚未重新整理套用新程式碼 */
+let appUpdatePending = false;
+/** 是否已記錄過活躍之 Service Worker controller（區分首訪初次接管與後續真實更新） */
+let hasSeenController = false;
+/** 單次更新提示防重複旗標 */
+let hasNotifiedUpdate = false;
+/** 已掛載 `controllerchange` 監聽器之 Service Worker 容器（供重新初始化或測試清理） */
+let registeredSwContainer: ServiceWorkerContainer | null = null;
+/** 已掛載之 `controllerchange` 處理函式參考 */
+let controllerChangeHandler: (() => void) | null = null;
+
+/**
+ * 查詢是否已有新版本 Service Worker 接管控制權且等待使用者重新整理頁面。
+ *
+ * @returns 若目前分頁處於跨版待重整狀態則回傳 true
+ */
+export function isAppUpdatePending(): boolean {
+  return appUpdatePending;
+}
+
+/**
+ * 重置跨版待重整狀態機並卸載既有 `controllerchange` 監聽器（專供單元測試隔離環境使用）。
+ */
+export function resetAppUpdateStateForTest(): void {
+  if (registeredSwContainer && controllerChangeHandler) {
+    registeredSwContainer.removeEventListener('controllerchange', controllerChangeHandler);
+  }
+  registeredSwContainer = null;
+  controllerChangeHandler = null;
+  appUpdatePending = false;
+  hasSeenController = false;
+  hasNotifiedUpdate = false;
+}
+
 /**
  * 產生完整版本資訊描述字串。
  *
@@ -115,13 +149,26 @@ export function initVersionBadge(
   setupBadge(brandEl);
   setupBadge(statusEl);
 
-  // 監聽 Service Worker 控制權轉移事件（新版本背景安裝完成並接管時）
+  // 監聽 Service Worker 控制權轉移事件：
+  // 初始無 controller 時第一次 controllerchange 僅標記已有 controller（首訪接管靜默），
+  // 之後的 controllerchange 一律視為真更新並設定 appUpdatePending（絕不自動 reload 以保護無痕編輯內容）。
   if ('serviceWorker' in navigator) {
-    let hasNotified = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hasNotified) return;
-      hasNotified = true;
-      showToast('✨ 應用程式已更新至最新版本！', 'success', 4000);
-    });
+    if (registeredSwContainer && controllerChangeHandler) {
+      registeredSwContainer.removeEventListener('controllerchange', controllerChangeHandler);
+    }
+    hasSeenController = Boolean(navigator.serviceWorker.controller);
+    hasNotifiedUpdate = false;
+    registeredSwContainer = navigator.serviceWorker;
+    controllerChangeHandler = () => {
+      if (!hasSeenController) {
+        hasSeenController = true;
+        return;
+      }
+      appUpdatePending = true;
+      if (hasNotifiedUpdate) return;
+      hasNotifiedUpdate = true;
+      showToast('偵測到新版本，請先匯出或複製目前內容，再重新整理頁面以套用', 'info', 6000);
+    };
+    registeredSwContainer.addEventListener('controllerchange', controllerChangeHandler);
   }
 }
